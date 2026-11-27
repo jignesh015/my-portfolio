@@ -1,100 +1,154 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import site from './content/site.json';
-import Gallery from './Gallery';
-import Socials from './Socials';
-import HeroPortrait from './HeroPortrait';
-import About from './About';
-import DeferredArtefacts from './DeferredArtefacts';
-import HangingLights from './HangingLights';
+import { useEffect, useRef } from 'react';
+import portfolio from './content/portfolio.json';
+import original from './content/site.json';
 import { assetUrl } from './assetUrl';
+import { destinations, portfolioUrl, type CaseStudy, type Page } from './portfolioRoutes';
+import Socials from './Socials';
+import Workstation, { ContactButton, contactPopoverId } from './Workstation';
+import GameLibrary from './GameLibrary';
 
-export default function App() {
-  const [compact, setCompact] = useState(false);
-  const [activeHref, setActiveHref] = useState('#home');
-  const navRef = useRef<HTMLElement>(null);
-  const showWork = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const mobile = window.matchMedia('(max-width:700px)').matches;
-    const gallery = document.querySelector<HTMLElement>(mobile ? '#work .project-device' : '#work .console-gallery');
-    if (!gallery) return;
-    event.preventDefault();
-    const bounds = gallery.getBoundingClientRect();
-    const headerHeight = mobile ? 60 : 68;
-    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-    const inset = headerHeight + Math.max(16, (viewportHeight - headerHeight - bounds.height) / 2);
-    window.scrollTo({ top: window.scrollY + bounds.top - inset, behavior: window.matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
-    if (window.location.hash !== '#work') window.history.pushState(null, '', '#work');
-    setActiveHref('#work');
-  };
-
-  useEffect(() => {
-    let frame = 0;
-    const updateNavigation = () => {
-      frame = 0;
-      setCompact(window.scrollY > 32);
-      const atPageBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-      const currentPosition = window.scrollY + 130;
-      const activeSection = atPageBottom
-        ? site.navigation.find(({ href }) => href === '#contact')
-        : [...site.navigation].reverse().find(({ href }) => {
-        const section = document.querySelector<HTMLElement>(href);
-        return section ? section.getBoundingClientRect().top + window.scrollY <= currentPosition : false;
-      });
-      if (activeSection) setActiveHref(activeSection.href);
-    };
-    const onScroll = () => {
-      if (!frame) frame = window.requestAnimationFrame(updateNavigation);
-    };
-
-    updateNavigation();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('hashchange', updateNavigation);
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('hashchange', updateNavigation);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, []);
-
-  useLayoutEffect(() => {
-    const updateIndicator = () => {
-      const nav = navRef.current;
-      const activeLink = nav?.querySelector<HTMLAnchorElement>(`a[href="${activeHref}"]`);
-      if (!nav || !activeLink || activeLink.offsetParent === null) {
-        nav?.style.setProperty('--indicator-width', '0px');
-        return;
-      }
-      const navBounds = nav.getBoundingClientRect();
-      const linkBounds = activeLink.getBoundingClientRect();
-      nav.style.setProperty('--indicator-x', `${linkBounds.left - navBounds.left}px`);
-      nav.style.setProperty('--indicator-width', `${linkBounds.width}px`);
-    };
-
-    updateIndicator();
-    window.addEventListener('resize', updateIndicator);
-    return () => window.removeEventListener('resize', updateIndicator);
-  }, [activeHref, compact]);
-  return <>
-    <a className="skip-link" href="#main">{site.skipLink}</a>
-    <div className="header-space"><header className={`header-bar${compact ? ' is-compact' : ''}`}><div className="site-header shell">
-      <a className="brand" href="#home"><img className="brand-icon" src={assetUrl('favicon.svg')} width="52" height="44" alt="" /><span>{site.name}<small>{site.role}</small></span></a>
-      <nav ref={navRef} aria-label={site.navigationLabel}>{site.navigation.map(link => <a key={link.href} href={link.href} onClick={link.href === '#work' ? showWork : undefined} aria-current={activeHref === link.href ? 'page' : undefined}>{link.label}</a>)}</nav>
-    </div></header></div>
-    <main id="main">
-      <section className="hero shell" id="home" aria-labelledby="hero-title">
-        <div className="hero-copy">
-          <h1 id="hero-title"><span>{site.hero.greeting}</span>{site.hero.headline}</h1>
-          <p className="hero-summary">{site.hero.summary}</p>
-          <a className="button" href="#work" onClick={showWork}>{site.hero.cta}<span aria-hidden="true">↓</span></a>
-        </div>
-        <HeroPortrait />
-      </section>
-      <div className="tabletop">
-        <section className="work-section" id="work" aria-label="My work"><DeferredArtefacts section="work" /><div className="shell"><Gallery /></div></section>
-        <About />
-      </div>
-    </main>
-    <footer id="contact" className="contact"><HangingLights /><div className="shell"><h2>{site.footer.title}</h2><p className="contact-copy">{site.footer.description}</p><Socials /><div className="footer-bottom"><p>© {new Date().getFullYear()} {site.footer.copyright}</p><p className="signoff">{site.footer.signoff}</p><a href="#home" aria-label={site.footer.backToTop}>↑</a></div></div></footer>
-  </>;
+function DownloadCV() {
+  return <a className="cv-link" href={assetUrl(portfolio.cv)} download>Download CV</a>;
 }
 
+function Header({ page }: { page: Page }) {
+  return <header className={page.kind === 'home' ? 'masthead masthead-home' : 'masthead'}><div className="site-width masthead-inner">
+    <a className="identity" href={portfolioUrl()}><img src={assetUrl('favicon.svg')} width="38" height="32" alt="" /><span>{portfolio.alias}</span></a>
+    <nav className="top-nav" aria-label="Main navigation">
+      {destinations.map(id => <a href={portfolioUrl(id)} key={id} aria-current={page.kind === id ? 'page' : undefined}>{portfolio.sections[id].short}</a>)}
+      {page.kind === 'home' ? <ContactButton /> : <a href="#contact">Contact</a>}
+    </nav>
+    <DownloadCV />
+  </div></header>;
+}
+
+function Home() {
+  const contactPanel = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const openContactLink = () => {
+      const panel = contactPanel.current;
+      if (location.hash === `#${contactPopoverId}` && panel?.showPopover && !panel.matches(':popover-open')) panel.showPopover();
+    };
+    openContactLink();
+    window.addEventListener('hashchange', openContactLink);
+    return () => window.removeEventListener('hashchange', openContactLink);
+  }, []);
+
+  return <section className="desk-home" id="home" aria-labelledby="home-title">
+    <div className="desk-stage">
+      <div className="desk-intro">
+        <h1 id="home-title">{portfolio.name}</h1>
+        <p className="intro-role">{portfolio.role}</p>
+        <p className="intro-location">{portfolio.location}</p>
+        <p className="intro-text">{portfolio.intro}</p>
+        <a className="text-action desktop-work-link" href={portfolioUrl('work')}>Explore professional work</a>
+      </div>
+      <Workstation />
+    </div>
+    <nav className="site-width desk-destinations" aria-label="Explore the workstation">
+      {destinations.map(id => <a key={id} href={portfolioUrl(id)}>{portfolio.sections[id].short}</a>)}
+      <ContactButton />
+    </nav>
+    <section ref={contactPanel} className="contact-popover" id={contactPopoverId} popover="auto" aria-labelledby="contact-title">
+      <h2 id="contact-title">{portfolio.contact.title}</h2>
+      <p>{portfolio.contact.description}</p>
+      <Socials />
+      <button type="button" className="contact-close" aria-label="Close contact" popoverTarget={contactPopoverId} popoverTargetAction="hide">×</button>
+    </section>
+  </section>;
+}
+
+function BackToDesk() {
+  return <a className="back-to-desk" href={portfolioUrl()}>Back to desk</a>;
+}
+
+function CaseVisual({ study }: { study: CaseStudy }) {
+  if (study.id === 'bodymirror') {
+    return <figure className="case-visual case-laptop">
+      <img src={assetUrl('images/workstation/laptop-bodymirror.webp')} alt="An illustration of body tracking displayed on the workstation laptop." width="960" height="790" />
+      <figcaption>Body-tracking illustration</figcaption>
+    </figure>;
+  }
+  if (study.id === 'unity-framework') {
+    return <div className="case-visual case-diagram" aria-label="A shared Unity framework supports project-specific content and interactions">
+      <span className="diagram-main">Shared Unity framework</span>
+      <div className="diagram-branches"><span>Project content</span><span>Project interactions</span></div>
+    </div>;
+  }
+  return <div className="case-visual case-diagram" aria-label="Club Werewolf room systems connect furniture decoration and Steam items">
+    <span className="diagram-main">Player rooms</span>
+    <div className="diagram-branches"><span>Furniture decoration</span><span>Steam items</span></div>
+  </div>;
+}
+
+function Work({ study }: { study: CaseStudy }) {
+  return <section className="site-width content-page work-page" aria-labelledby="case-title">
+    <BackToDesk />
+    <div className="section-heading">
+      <p>{portfolio.sections.work.title}</p>
+      <nav className="case-nav" aria-label="Case studies">
+        {portfolio.cases.map(item => <a href={portfolioUrl(`work/${item.id}`)} key={item.id} aria-current={study.id === item.id ? 'page' : undefined}>{item.label}</a>)}
+      </nav>
+    </div>
+    <article className="case-study">
+      <header className="case-lead">
+        <p className="detail-label">{study.company} · {study.category}</p>
+        <h1 id="case-title">{study.title}</h1>
+        <p className="case-summary">{study.summary}</p>
+        <ul className="technology" aria-label="Technologies">{study.stack.map(item => <li key={item}>{item}</li>)}</ul>
+      </header>
+      <CaseVisual study={study} />
+      <div className="case-body">
+        <section><h2>The problem</h2><p>{study.problem}</p></section>
+        <section><h2>What I worked on</h2><p>{study.contribution}</p><p>{study.detail}</p></section>
+        {'link' in study && study.link && <a className="text-action" href={study.link.url}>{study.link.label}</a>}
+      </div>
+    </article>
+  </section>;
+}
+
+function Experience() {
+  return <section className="site-width content-page experience-page" aria-labelledby="experience-title">
+    <BackToDesk />
+    <div className="experience-heading">
+      <div><h1 id="experience-title">Experience</h1><p>Game development, XR, and real-time 3D work in India and the UK.</p><DownloadCV /></div>
+      <img src={assetUrl('images/workstation/experience-notebook.webp')} width="680" height="680" alt="" />
+    </div>
+    <div className="experience-content">
+      <section aria-labelledby="roles-title"><h2 id="roles-title">Roles</h2>
+        <ol className="career-list">{portfolio.experience.map(role => <li key={role.company}>
+          <p className="detail-label">{role.dates}</p>
+          <div><h3>{role.company}</h3><p className="career-role">{role.role}</p><p>{role.summary}</p></div>
+        </li>)}</ol>
+      </section>
+      <aside>
+        <section aria-labelledby="education-title"><h2 id="education-title">Education</h2>
+          {portfolio.education.map(item => <div className="education-entry" key={item.school}><h3>{item.title}</h3><p>{item.school}</p><p className="detail-label">{item.detail}</p></div>)}
+        </section>
+        <section aria-labelledby="skills-title"><h2 id="skills-title">Skills</h2>
+          <p>Unity and C# for gameplay, XR interactions and real-time 3D.</p>
+          <p>MediaPipe body tracking, Mirror multiplayer, Steamworks integration, and Unity content delivery.</p>
+        </section>
+        <section className="personal-note" aria-labelledby="off-desk"><img src={assetUrl(original.about.imageSmall)} width="72" height="72" alt={original.about.imageAlt} loading="lazy" /><div><h2 id="off-desk">Away from the desk</h2><p>{original.about.paragraphs[1]}</p></div></section>
+      </aside>
+    </div>
+  </section>;
+}
+
+export default function App({ page }: { page: Page }) {
+  return <>
+    <a className="skip-link" href="#main">Skip to content</a>
+    <Header page={page} />
+    <main id="main" className={page.kind === 'home' ? 'home-main' : undefined} tabIndex={-1}>
+      {page.kind === 'home' && <Home />}
+      {page.kind === 'work' && <Work study={page.study} />}
+      {page.kind === 'games' && <div className="site-width content-page games-page"><BackToDesk /><GameLibrary gameId={page.gameId} initialFilter={page.filter} /></div>}
+      {page.kind === 'experience' && <Experience />}
+    </main>
+    {page.kind !== 'home' && <footer className="portfolio-footer" id="contact"><div className="site-width footer-inner">
+      <div><h2>{portfolio.contact.title}</h2><p>{portfolio.contact.description}</p></div>
+      <Socials />
+    </div></footer>}
+  </>;
+}

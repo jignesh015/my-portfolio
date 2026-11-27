@@ -2,6 +2,24 @@
 
 # Mostly Harmless portfolio — project context
 
+## 3D workstation site integration (2026-11-27)
+
+The homepage fits in a single viewport. The workstation area stays dark while the R3F scene loads, then the camera moves from overhead to the resting desk view. Reduced motion opens at the resting view. The Work, Games, Experience, and Contact controls are available while the scene loads or if WebGL is unavailable. Games use the rendered Switch 2–inspired frame on desktop and a full-width library on phones. MP4 previews mount on request.
+
+Desktop and compact camera framing and hardware link bounds are in `src/content/desk-framing.json`. The graphite phone lies to the right of the laptop. Its social links are real HTML projected onto the display using three `Phone_Screen_*` markers from the GLB. When the projected screen is small or the pointer is coarse, the phone opens the same contact panel as the navigation.
+
+`src/content/portfolio.json` contains the public identity, three professional case studies, career timeline, and education. The public CV PDF uses the same career material and public profile links. The Vite build prerenders the homepage, case studies, experience, game filters, and each game for GitHub Pages. The existing workflow publishes from `main`.
+
+## 3D workstation assets (2026-11-27)
+
+The overhead walnut desk includes a graphite handheld, an RGB gaming laptop, a coffee-brown notebook, a lamp, a mug, and the contact phone. `assets/workstation/workstation.blend` is the editable scene with a preview camera and lighting. `public/models/workstation.glb` is the one-file web export with the widened table and two embedded textures.
+
+The tabletop texture includes the Cycles-baked lamp pool, prop shadows, and laptop RGB spill. The original walnut material is retained in Blender as the source for another bake. `Lamp_Baked_Beam` uses one unlit mesh with precomputed vertex opacity and follows the existing camera entrance. Moving props or changing the lamp position calls for rebaking the tabletop.
+
+The handheld follows the supplied Switch 2 hardware reference with slim grips, a display spanning about 76% of the face width, four individual directional buttons, and low-profile shoulder controls molded around the upper corners. `assets/workstation/handheld-preview.jpg` shows the updated geometry. The enlarged UV-mapped display plane and the shoulder and directional control nodes were verified in a Blender GLB import.
+
+Use `Laptop`, `Handheld`, and `Notebook` as the main interaction groups and `Focus_Work`, `Focus_Games`, and `Focus_Experience` as camera targets. `Laptop_Display` and `Handheld_Display` are separate UV-mapped planes. Hide `Laptop_DisplayOverlay` when replacing the example work graphic. `Laptop_Lid` and `Notebook_FrontCover` have hinge pivots. The browser uses ambient and directional fills for props. Materials tagged `bakedLighting` keep their final colors outside the renderer's tone mapping.
+
 2026-09-28: Mobile frame, bezel, and screen now use one shared corner radius, subtracting the 8px frame inset and 4px bezel inset for concentric inner curves and even corner thickness. Diff whitespace check passed; mobile visual confirmation remains pending.
 
 2026-09-27: Description handle is now a real keyboard-accessible button that toggles expansion, including closing the expanded panel. Its click does not bubble to the panel's expand handler. Accessible labels live in site.json. TypeScript and diff whitespace checks passed.

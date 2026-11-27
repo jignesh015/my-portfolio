@@ -1,0 +1,109 @@
+{
+  "name": "Jignesh Patel",
+  "alias": "Mostly Harmless",
+  "role": "Senior Unity Developer",
+  "location": "Mumbai, India",
+  "intro": "I build gameplay and interaction systems in Unity and C#. My work spans multiplayer games, XR, and real-time training.",
+  "description": "Jignesh Patel’s Unity and C# portfolio. Explore professional gameplay, multiplayer and XR work, plus the games he makes as Mostly Harmless.",
+  "cv": "Jignesh-Patel-CV.pdf",
+  "desk": {
+    "model": "models/workstation.glb"
+  },
+  "sections": {
+    "work": { "short": "Work", "title": "Professional work" },
+    "games": { "short": "Games", "title": "Game library" },
+    "experience": { "short": "Experience", "title": "Experience" }
+  },
+  "cases": [
+    {
+      "id": "bodymirror",
+      "title": "BodyMirror",
+      "label": "BodyMirror",
+      "company": "MyelinZ",
+      "category": "Body-tracked gameplay",
+      "summary": "Full-body tracking for exercise games.",
+      "problem": "How do you turn a tracked movement into a rep the game can score?",
+      "contribution": "I developed the Unity exercise gameplay around MediaPipe’s full-body tracking. The game recognises exercise routines, counts repetitions, and gives players an accuracy score based on their movement.",
+      "detail": "A player gets two kinds of feedback. The rep count tracks completed movement, and the score tells them how closely it matched the exercise.",
+      "stack": ["Unity", "C#", "MediaPipe"]
+    },
+    {
+      "id": "unity-framework",
+      "title": "Reusable Unity framework",
+      "label": "Unity framework",
+      "company": "Bloc Digital",
+      "category": "Real-time 3D",
+      "summary": "Shared Unity foundations for real-time 3D projects.",
+      "problem": "How can a team reuse the groundwork while still building an experience specific to each brief?",
+      "contribution": "At Bloc Digital I worked on a reusable Unity framework for Kongsberg projects. My placement also involved integrating artists’ 3D models and Figma designs into interactive applications.",
+      "detail": "The framework gave related projects a common starting point. Each experience still had its own content and interaction requirements.",
+      "stack": ["Unity", "C#", "Real-time 3D", "Figma"]
+    },
+    {
+      "id": "club-werewolf",
+      "title": "Club Werewolf",
+      "label": "Club Werewolf",
+      "company": "Sweetlads",
+      "category": "Multiplayer gameplay",
+      "summary": "Rooms and furniture decoration for a multiplayer Steam game.",
+      "problem": "How do you give players a space they can make their own inside an online game?",
+      "contribution": "I develop room and furniture decoration systems for Club Werewolf. My work also includes integrating Steam Inventory items and Steam Workshop into the game, which uses Mirror for multiplayer.",
+      "detail": "I work with a small team on the in-development Steam title. The room systems sit alongside the main social deduction game.",
+      "stack": ["Unity", "C#", "Mirror", "Steamworks"],
+      "link": { "label": "View on Steam", "url": "https://store.steampowered.com/app/1435100/Club_Werewolf/" }
+    }
+  ],
+  "experience": [
+    {
+      "company": "Sweetlads",
+      "role": "Freelance game developer",
+      "dates": "Aug 2026–present",
+      "summary": "Developing room and furniture decoration systems for Club Werewolf and working on Steam Inventory and Workshop integration."
+    },
+    {
+      "company": "Ashton Smart Kids Nursery",
+      "role": "Freelance game developer",
+      "dates": "Mar 2026–present",
+      "summary": "Designing and building Unity learning games for toddlers and integrating them into a React Native host app."
+    },
+    {
+      "company": "MyelinZ",
+      "role": "Cognitive Game Developer",
+      "dates": "Joined Jan 2025",
+      "summary": "Built exercise gameplay for BodyMirror, worked on mobile games, and maintained existing Unity code."
+    },
+    {
+      "company": "Bloc Digital",
+      "role": "Unity Developer · Professional placement",
+      "dates": "Oct 2023–Oct 2024",
+      "summary": "Worked on a reusable Unity framework and real-time 3D experiences for training, events, and demonstrations."
+    },
+    {
+      "company": "ComXR",
+      "role": "Senior Unity Developer",
+      "dates": "Nov 2019–Aug 2022",
+      "summary": "Built gameplay and interaction systems for VR and AR, including customer experiences and body-tracked games."
+    },
+    {
+      "company": "Eduisfun Technologies",
+      "role": "Unity Developer",
+      "dates": "Mar 2019–Oct 2019",
+      "summary": "Worked on educational games and automated Unity asset bundle generation."
+    },
+    {
+      "company": "Infosys",
+      "role": "Senior System Engineer",
+      "dates": "Dec 2016–Feb 2019",
+      "summary": "Built responsive web experiences from UX and business requirements for a banking client."
+    }
+  ],
+  "education": [
+    { "school": "Kingston University London", "title": "MSc Game Development (Programming)", "detail": "Distinction · Professional placement" },
+    { "school": "University of Mumbai", "title": "BE Information Technology", "detail": "Sardar Patel Institute of Technology" }
+  ],
+  "contact": {
+    "label": "Contact",
+    "title": "Get in touch",
+    "description": "For Unity gameplay, XR, or multiplayer work, reach me by email or LinkedIn."
+  }
+}
