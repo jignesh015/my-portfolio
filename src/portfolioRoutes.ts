@@ -17,6 +17,10 @@ export const portfolioUrl = (path = '') => assetUrl(path ? `${path}/` : '');
 export const filterPath = (filter: GameFilter) => filter === 'all' ? 'games' : `games/filter/${filter}`;
 export const currentPath = (pathname: string) => pathname.slice(import.meta.env.BASE_URL.length).replace(/^\/|\/$/g, '');
 
+export function isPlainClick(event: { button: number; metaKey: boolean; altKey: boolean; ctrlKey: boolean; shiftKey: boolean }) {
+  return event.button === 0 && !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey;
+}
+
 export const staticPaths = ['', ...destinations, ...portfolio.cases.map(({ id }) => `work/${id}`),
   ...games.map(({ id }) => `games/${id}`), ...gameFilters.slice(1).map(({ id }) => filterPath(id))];
 

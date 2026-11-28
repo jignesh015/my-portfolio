@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import games from './content/games.json';
 import portfolio from './content/portfolio.json';
 import site from './content/site.json';
 import { assetUrl } from './assetUrl';
-import { currentPath, filterPath, gameFilters, getMeta, getPage, portfolioUrl, type GameFilter } from './portfolioRoutes';
+import { filterPath, gameFilters, isPlainClick, portfolioUrl, type GameFilter } from './portfolioRoutes';
 import { trackedUrl } from './trackedLink';
 
 type Game = (typeof games)[number];
@@ -19,79 +19,59 @@ function firstGame(filter: GameFilter) {
   return matchesFilter(featured, filter) ? featured : games.find(game => matchesFilter(game, filter)) ?? featured;
 }
 
-function isPlainClick(event: MouseEvent<HTMLAnchorElement>) {
-  return event.button === 0 && !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey;
-}
+type Props = {
+  gameId?: string;
+  filter: GameFilter;
+  screenRef?: RefObject<HTMLDivElement | null>;
+  controlsRef?: RefObject<HTMLDivElement | null>;
+  projected?: boolean;
+  onSelectGame: (gameId: string, filter: GameFilter) => void;
+  onSelectFilter: (filter: GameFilter) => void;
+  onBackToDesk?: () => void;
+};
 
-export default function GameLibrary({ gameId, initialFilter }: { gameId?: string; initialFilter: GameFilter }) {
-  const [selected, setSelected] = useState(() => games.find(game => game.id === gameId) ?? firstGame(initialFilter));
-  const [filter, setFilter] = useState<GameFilter>(initialFilter);
+export default function GameLibrary({
+  gameId,
+  filter,
+  screenRef,
+  controlsRef,
+  projected = false,
+  onSelectGame,
+  onSelectFilter,
+  onBackToDesk,
+}: Props) {
+  const filtered = games.filter(game => matchesFilter(game, filter));
+  const selected =
+    (gameId ? filtered.find(game => game.id === gameId) ?? games.find(game => game.id === gameId) : undefined) ??
+    firstGame(filter);
+
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const picker = useRef<HTMLUListElement>(null);
   const stickStart = useRef<{ x: number; y: number } | null>(null);
-  const filtered = games.filter(game => matchesFilter(game, filter));
-
-  function showGame(game: Game) {
-    setPlaying(false);
-    setFailed(false);
-    setSelected(game);
-  }
-
-  function changeGame(game: Game) {
-    if (game.id === selected.id) return;
-    showGame(game);
-    window.history.pushState({ filter }, '', gameUrl(game.id));
-    document.title = `${game.title} · ${portfolio.alias}`;
-  }
-
-  function followGame(event: MouseEvent<HTMLAnchorElement>, game: Game) {
-    if (!isPlainClick(event)) return;
-    event.preventDefault();
-    changeGame(game);
-  }
-
-  function changeFilter(next: GameFilter) {
-    if (next === filter) return;
-    setFilter(next);
-    showGame(firstGame(next));
-    const path = filterPath(next);
-    window.history.pushState(null, '', portfolioUrl(path));
-    document.title = getMeta(path).title;
-  }
-
-  function cycleFilter(direction: number) {
-    const index = gameFilters.findIndex(item => item.id === filter);
-    changeFilter(gameFilters[(index + direction + gameFilters.length) % gameFilters.length].id);
-  }
-
-  function move(direction: number) {
-    const index = filtered.findIndex(game => game.id === selected.id);
-    if (filtered.length) changeGame(filtered[(Math.max(0, index) + direction + filtered.length) % filtered.length]);
-  }
 
   useEffect(() => {
-    const onPopState = (event: PopStateEvent) => {
-      const path = currentPath(location.pathname);
-      const page = getPage(path);
-      if (page.kind !== 'games') return;
-      const previousFilter = gameFilters.find(item => item.id === event.state?.filter)?.id ?? page.filter;
-      const game = games.find(item => item.id === page.gameId);
-      showGame(game ?? firstGame(previousFilter));
-      setFilter(previousFilter);
-      document.title = getMeta(path).title;
+    setPlaying(false);
+    setFailed(false);
+  }, [selected.id, filter]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && playing) {
+        event.preventDefault();
+        setPlaying(false);
+      }
     };
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setPlaying(false); };
-    const onVisibility = () => { if (document.hidden) setPlaying(false); };
-    window.addEventListener('popstate', onPopState);
+    const onVisibility = () => {
+      if (document.hidden) setPlaying(false);
+    };
     window.addEventListener('keydown', onKeyDown);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      window.removeEventListener('popstate', onPopState);
       window.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [playing]);
 
   useEffect(() => {
     const list = picker.current;
@@ -104,78 +84,162 @@ export default function GameLibrary({ gameId, initialFilter }: { gameId?: string
     }
   }, [selected.id, filter]);
 
+  function changeGame(game: Game) {
+    if (game.id === selected.id) return;
+    onSelectGame(game.id, filter);
+  }
+
+  function changeFilter(next: GameFilter) {
+    if (next === filter) return;
+    onSelectFilter(next);
+  }
+
+  function cycleFilter(direction: number) {
+    const index = gameFilters.findIndex(item => item.id === filter);
+    changeFilter(gameFilters[(index + direction + gameFilters.length) % gameFilters.length].id);
+  }
+
+  function move(direction: number) {
+    const index = filtered.findIndex(game => game.id === selected.id);
+    if (filtered.length) changeGame(filtered[(Math.max(0, index) + direction + filtered.length) % filtered.length]);
+  }
+
   const controlButton = (name: string, label: string, action: () => void) => (
     <button key={name} className={`device-button control-${name}`} type="button" title={label} aria-label={label} onClick={action} />
   );
 
-  return <section className="game-library" aria-labelledby="game-library-title">
-    <div className="game-device">
-      <img className="game-device-frame" src={assetUrl('images/workstation/handheld-frame.webp')} width="1440" height="650" alt="" />
-      <div className="game-screen">
+  return (
+    <>
+      <div ref={screenRef} className="desk-device-screen desk-handheld-screen" data-overlay={!projected || undefined}>
         <div className="game-toolbar">
           <h1 id="game-library-title">{portfolio.sections.games.title}</h1>
           <nav className="game-filters" aria-label="Filter games">
-            {gameFilters.map(item => <a key={item.id} href={portfolioUrl(filterPath(item.id))} aria-current={item.id === filter ? 'true' : undefined}
-              onClick={event => {
-                if (!isPlainClick(event)) return;
-                event.preventDefault();
-                changeFilter(item.id);
-              }}>{item.title}</a>)}
+            {gameFilters.map(item => (
+              <a
+                key={item.id}
+                href={portfolioUrl(filterPath(item.id))}
+                aria-current={item.id === filter ? 'true' : undefined}
+                onClick={event => {
+                  if (!isPlainClick(event)) return;
+                  event.preventDefault();
+                  changeFilter(item.id);
+                }}
+              >
+                {item.title}
+              </a>
+            ))}
           </nav>
         </div>
         <div className="featured-game">
           <div className="game-media">
-            {playing
-              ? <video key={selected.id} src={assetUrl(selected.video)} poster={assetUrl(selected.poster)} width="640" height="480"
-                  autoPlay loop muted playsInline aria-label={selected.alt} onError={() => { setFailed(true); setPlaying(false); }} />
-              : <img src={assetUrl(selected.poster)} alt={selected.alt} width="320" height="240" />}
+            {playing ? (
+              <video
+                key={selected.id}
+                src={assetUrl(selected.video)}
+                poster={assetUrl(selected.poster)}
+                width="640"
+                height="480"
+                autoPlay
+                loop
+                muted
+                playsInline
+                aria-label={selected.alt}
+                onError={() => {
+                  setFailed(true);
+                  setPlaying(false);
+                }}
+              />
+            ) : (
+              <img src={assetUrl(selected.poster)} alt={selected.alt} width="320" height="240" />
+            )}
           </div>
           <div className="game-copy">
-            <p className="detail-label">{selected.category}{selected.credit && ` · ${selected.credit}`}</p>
+            <p className="detail-label">
+              {selected.category}
+              {selected.credit && ` · ${selected.credit}`}
+            </p>
             <h2 aria-live="polite">{selected.title}</h2>
             <p>{selected.description}</p>
             {failed && <p role="status">{site.work.previewError}</p>}
             <div className="game-actions">
-              <button className="preview-play" type="button" aria-pressed={playing} onClick={() => { setFailed(false); setPlaying(!playing); }}>
-                <span aria-hidden="true">{playing ? '■' : '▶'}</span>{playing ? site.work.stopPreview : site.work.preview}
+              <button
+                className="preview-play"
+                type="button"
+                aria-pressed={playing}
+                onClick={() => {
+                  setFailed(false);
+                  setPlaying(!playing);
+                }}
+              >
+                <span aria-hidden="true">{playing ? '■' : '▶'}</span>
+                {playing ? site.work.stopPreview : site.work.preview}
               </button>
-              <a className="text-action" href={trackedUrl(selected.url)} target="_blank" rel="noreferrer">{site.work.gameLink}</a>
+              <a className="text-action" href={trackedUrl(selected.url)} target="_blank" rel="noreferrer">
+                {site.work.gameLink}
+              </a>
             </div>
           </div>
         </div>
         <ul className="game-picker" ref={picker} aria-label="Choose a game">
-          {filtered.map(game => <li key={game.id}><a href={gameUrl(game.id)} aria-current={game.id === selected.id ? 'true' : undefined} onClick={event => followGame(event, game)}>
-            <img src={assetUrl(game.poster)} alt="" width="72" height="48" loading="lazy" />
-            <span>{game.title}</span>
-          </a></li>)}
+          {filtered.map(game => (
+            <li key={game.id}>
+              <a
+                href={gameUrl(game.id)}
+                aria-current={game.id === selected.id ? 'true' : undefined}
+                onClick={event => {
+                  if (!isPlainClick(event)) return;
+                  event.preventDefault();
+                  changeGame(game);
+                }}
+              >
+                <img src={assetUrl(game.poster)} alt="" width="72" height="48" loading="lazy" />
+                <span>{game.title}</span>
+              </a>
+            </li>
+          ))}
         </ul>
       </div>
-      <div className="hardware-controls" aria-label="Handheld controls">
-        {controlButton('l', 'Previous filter', () => cycleFilter(-1))}
-        {controlButton('r', 'Next filter', () => cycleFilter(1))}
-        {['minus', 'up', 'left', 'x', 'y'].map(name => controlButton(name, 'Previous game', () => move(-1)))}
-        {['plus', 'down', 'right', 'a', 'b'].map(name => controlButton(name, 'Next game', () => move(1)))}
-        {['left-stick', 'right-stick'].map(name => <button key={name} type="button" className={`device-button control-${name}`}
-          aria-label="Thumbstick: drag or use arrow keys to browse" title="Drag the thumbstick to browse"
-          onPointerDown={event => {
-            stickStart.current = { x: event.clientX, y: event.clientY };
-            event.currentTarget.setPointerCapture(event.pointerId);
-          }}
-          onPointerCancel={() => { stickStart.current = null; }}
-          onPointerUp={event => {
-            const start = stickStart.current;
-            stickStart.current = null;
-            if (!start) return;
-            const dx = event.clientX - start.x;
-            const dy = event.clientY - start.y;
-            const offset = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
-            if (Math.abs(offset) > 8) move(offset > 0 ? 1 : -1);
-          }}
-          onKeyDown={event => {
-            const direction = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
-            if (direction) { event.preventDefault(); move(direction); }
-          }} />)}
-      </div>
-    </div>
-  </section>;
+      {projected && (
+        <div ref={controlsRef} className="desk-handheld-controls" aria-label="Handheld controls">
+          {controlButton('l', 'Previous filter', () => cycleFilter(-1))}
+          {controlButton('r', 'Next filter', () => cycleFilter(1))}
+          {['minus', 'up', 'left', 'x', 'y'].map(name => controlButton(name, 'Previous game', () => move(-1)))}
+          {['plus', 'down', 'right', 'a', 'b'].map(name => controlButton(name, 'Next game', () => move(1)))}
+          {onBackToDesk && controlButton('home', 'Back to desk', onBackToDesk)}
+          {['left-stick', 'right-stick'].map(name => (
+            <button
+              key={name}
+              type="button"
+              className={`device-button control-${name}`}
+              aria-label="Thumbstick: drag or use arrow keys to browse"
+              title="Drag the thumbstick to browse"
+              onPointerDown={event => {
+                stickStart.current = { x: event.clientX, y: event.clientY };
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }}
+              onPointerCancel={() => {
+                stickStart.current = null;
+              }}
+              onPointerUp={event => {
+                const start = stickStart.current;
+                stickStart.current = null;
+                if (!start) return;
+                const dx = event.clientX - start.x;
+                const dy = event.clientY - start.y;
+                const offset = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
+                if (Math.abs(offset) > 8) move(offset > 0 ? 1 : -1);
+              }}
+              onKeyDown={event => {
+                const direction = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+                if (direction) {
+                  event.preventDefault();
+                  move(direction);
+                }
+              }}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
 }
