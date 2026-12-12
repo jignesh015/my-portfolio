@@ -9,6 +9,12 @@ import { destinations, isPlainClick, portfolioUrl, type DeskDestination, type Ga
 import Socials from './Socials';
 
 const WorkstationScene = lazy(() => import('./WorkstationScene'));
+const wallpaperLayers = [
+  { id: 'landscape', scale: 1.09 },
+  { id: 'mountains', scale: 1.22 },
+  { id: 'mid-trees', scale: 1.36 },
+  { id: 'near-trees', scale: 1.52 },
+];
 export const contactPopoverId = 'contact';
 
 export function ContactButton({ className }: { className?: string }) {
@@ -70,7 +76,8 @@ export default function Workstation({
   const [lampOn, setLampOn] = useState(true);
   const busButton = useRef<HTMLButtonElement>(null);
   const [launch, setLaunch] = useState(0);
-  const [wallpaper, setWallpaper] = useState<'idle' | 'loading' | 'fading' | 'visible' | 'failed'>('idle');
+  const wallpaperRef = useRef<HTMLDivElement>(null);
+  const [wallpaper, setWallpaper] = useState<'idle' | 'loading' | 'revealing' | 'visible' | 'failed'>('idle');
   const [failed, setFailed] = useState(false);
   const [live, setLive] = useState(false);
   const [ready, setReady] = useState(false);
@@ -92,13 +99,54 @@ export default function Workstation({
     return () => window.removeEventListener('load', load);
   }, []);
 
-  // A stalled image or disabled CSS animation must not block the desk.
   useEffect(() => {
-    if (wallpaper !== 'loading' && wallpaper !== 'fading') return;
-    const timeout = window.setTimeout(() => setWallpaper(wallpaper === 'loading' ? 'failed' : 'visible'),
-      wallpaper === 'loading' ? 6000 : 1200);
-    return () => window.clearTimeout(timeout);
+    if (wallpaper !== 'loading' || !wallpaperRef.current) return;
+    const images = Array.from(wallpaperRef.current.querySelectorAll('img'));
+    let cancelled = false;
+    const timeout = window.setTimeout(() => setWallpaper('failed'), 6000);
+    Promise.all(images.map(image => image.decode())).then(
+      () => { if (!cancelled) setWallpaper('revealing'); },
+      () => { if (!cancelled) setWallpaper('failed'); },
+    );
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
   }, [wallpaper]);
+
+  useEffect(() => {
+    if (wallpaper !== 'revealing' || !wallpaperRef.current) return;
+    if (reducedMotion || entered) {
+      setWallpaper('visible');
+      return;
+    }
+    const images = wallpaperRef.current.querySelectorAll('img');
+    const stagger = 200;
+    const duration = 1150;
+    let elapsed = 0;
+    let previous = performance.now();
+    let frame: number;
+    const reveal = (now: number) => {
+      // A slow first paint should not skip the intervening layers.
+      elapsed += Math.max(0, Math.min(50, now - previous));
+      previous = now;
+      images.forEach((image, index) => {
+        const t = Math.max(0, Math.min(1, (elapsed - index * stagger) / duration));
+        image.style.opacity = String(Math.min(1, t * 2.2));
+        image.style.scale = String(1 + (wallpaperLayers[index].scale - 1) * (1 - t) ** 3);
+      });
+      if (elapsed < duration + (images.length - 1) * stagger) frame = requestAnimationFrame(reveal);
+      else setWallpaper('visible');
+    };
+    frame = requestAnimationFrame(reveal);
+    return () => {
+      cancelAnimationFrame(frame);
+      images.forEach(image => {
+        image.style.opacity = '';
+        image.style.scale = '';
+      });
+    };
+  }, [wallpaper, reducedMotion, entered]);
 
   const markReady = useCallback(() => setReady(true), []);
   const markSettled = useCallback(() => setSettled(true), []);
@@ -247,15 +295,11 @@ export default function Workstation({
         )}
         <div ref={lockScreen} className="desk-intro" inert={activeDestination !== null}>
           {wallpaper !== 'idle' && wallpaper !== 'failed' && (
-            <img
-              className="desk-wallpaper"
-              src={assetUrl('models/dusk.svg')}
-              alt=""
-              data-visible={wallpaper !== 'loading' || undefined}
-              onLoad={() => setWallpaper('fading')}
-              onAnimationEnd={() => setWallpaper('visible')}
-              onError={() => setWallpaper('failed')}
-            />
+            <div ref={wallpaperRef} className="desk-wallpaper" data-phase={wallpaper}>
+              {wallpaperLayers.map(({ id }) => (
+                <img key={id} className={`desk-${id}`} src={assetUrl(`models/dusk.svg#${id}`)} alt="" />
+              ))}
+            </div>
           )}
           <h1 id="home-title">{portfolio.name}</h1>
           <div className="intro-details">

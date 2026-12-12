@@ -1,4 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 800" preserveAspectRatio="none">
+  <style>
+    /* Each image fragment paints one static layer. Without a fragment show the full scene. */
+    svg:has(> g:target) > g:not(:target) { display: none; }
+  </style>
   <defs>
     <linearGradient id="sky" x2="0" y2="1">
       <stop stop-color="#0b103c"/>
@@ -44,41 +48,45 @@
       <path d="M0 110 119 138 216 150 310 178 412 198V600H0Z"/>
     </g>
   </defs>
-  <path fill="url(#sky)" d="M0 0H1600V800H0Z"/>
-  <ellipse fill="url(#afterglow)" cx="777" cy="586" rx="820" ry="486"/>
-  <path fill="url(#stars)" d="M0 0H1600V340H0Z"/>
-  <g fill="#fff5ef">
-    <use xlink:href="#spark" x="231" y="84"/><use xlink:href="#spark" x="619" y="122"/>
-    <use xlink:href="#spark" x="810" y="64"/><use xlink:href="#spark" x="1247" y="43"/>
-    <use xlink:href="#spark" x="1377" y="218"/><use xlink:href="#spark" x="481" y="232"/>
-    <use xlink:href="#spark" x="1550" y="94"/><use xlink:href="#spark" x="905" y="204"/>
+  <g id="landscape">
+    <path fill="url(#sky)" d="M0 0H1600V800H0Z"/>
+    <ellipse fill="url(#afterglow)" cx="777" cy="586" rx="820" ry="486"/>
+    <path fill="url(#stars)" d="M0 0H1600V340H0Z"/>
+    <g fill="#fff5ef">
+      <use xlink:href="#spark" x="231" y="84"/><use xlink:href="#spark" x="619" y="122"/>
+      <use xlink:href="#spark" x="810" y="64"/><use xlink:href="#spark" x="1247" y="43"/>
+      <use xlink:href="#spark" x="1377" y="218"/><use xlink:href="#spark" x="481" y="232"/>
+      <use xlink:href="#spark" x="1550" y="94"/><use xlink:href="#spark" x="905" y="204"/>
+    </g>
+    <g fill="url(#cloud)">
+      <path d="M212 173q22-9 75-10 15-22 51-17 48-32 93-7 39-6 61 18l71 9-78 3-15 6Z"/>
+      <path d="M860 165l70-8q12-24 54-23 37-27 86-8 22-2 41 9 27-25 61-19 50-21 79 5l83 6-36 8-161 4-24 16-79 2-20 9Z"/>
+      <path d="M-5 185q98-17 132 5l96 6-47 8H-5Z"/>
+      <path d="M466 225l66-10q25-32 76-22 43-15 75 10l73 8-51 8Z"/>
+      <path d="M812 286l61-12q18-30 71-22 33-23 72 5 47-2 59 18l73 9Z"/>
+      <path d="M1350 233l61-9q45-40 86-17 60-28 104-9v32Z"/>
+      <path d="M122 270l47-9q22-29 63-20 45-12 81 13l121 9-73 7Z"/>
+      <path opacity=".6" d="M382 327l119-17 25-11 80 1 28 11 87 7-78 5Z"/>
+      <path opacity=".55" d="M899 330l75-8 36-13 112 5 46 10Z"/>
+    </g>
   </g>
-  <g fill="url(#cloud)">
-    <path d="M212 173q22-9 75-10 15-22 51-17 48-32 93-7 39-6 61 18l71 9-78 3-15 6Z"/>
-    <path d="M860 165l70-8q12-24 54-23 37-27 86-8 22-2 41 9 27-25 61-19 50-21 79 5l83 6-36 8-161 4-24 16-79 2-20 9Z"/>
-    <path d="M-5 185q98-17 132 5l96 6-47 8H-5Z"/>
-    <path d="M466 225l66-10q25-32 76-22 43-15 75 10l73 8-51 8Z"/>
-    <path d="M812 286l61-12q18-30 71-22 33-23 72 5 47-2 59 18l73 9Z"/>
-    <path d="M1350 233l61-9q45-40 86-17 60-28 104-9v32Z"/>
-    <path d="M122 270l47-9q22-29 63-20 45-12 81 13l121 9-73 7Z"/>
-    <path opacity=".6" d="M382 327l119-17 25-11 80 1 28 11 87 7-78 5Z"/>
-    <path opacity=".55" d="M899 330l75-8 36-13 112 5 46 10Z"/>
+  <g id="mountains">
+    <path fill="#994983" d="M0 265 196 232 364 353 429 436 513 425 579 466 658 481 766 586 877 508 991 471 1107 468 1221 350 1385 298 1600 173V800H0Z"/>
+    <path fill="#603478" d="M0 302 111 246 172 248 285 326 381 456 482 480 585 555 695 610 793 657 953 550 1046 527 1184 395 1284 366 1398 271 1600 189V800H0Z"/>
+    <g fill="#39235e">
+      <use xlink:href="#slope" transform="translate(-42 312) scale(1.3 1.25)"/>
+      <use xlink:href="#slope" transform="translate(455 497) scale(.85 .97)"/>
+      <use xlink:href="#slope" transform="translate(1632 229) scale(-1.36 1.45)"/>
+      <use xlink:href="#slope" transform="translate(1100 459) scale(-.96 1.15)"/>
+    </g>
   </g>
-  <path fill="#994983" d="M0 265 196 232 364 353 429 436 513 425 579 466 658 481 766 586 877 508 991 471 1107 468 1221 350 1385 298 1600 173V800H0Z"/>
-  <path fill="#603478" d="M0 302 111 246 172 248 285 326 381 456 482 480 585 555 695 610 793 657 953 550 1046 527 1184 395 1284 366 1398 271 1600 189V800H0Z"/>
-  <g fill="#39235e">
-    <use xlink:href="#slope" transform="translate(-42 312) scale(1.3 1.25)"/>
-    <use xlink:href="#slope" transform="translate(455 497) scale(.85 .97)"/>
-    <use xlink:href="#slope" transform="translate(1632 229) scale(-1.36 1.45)"/>
-    <use xlink:href="#slope" transform="translate(1100 459) scale(-.96 1.15)"/>
-  </g>
-  <g fill="#201949">
+  <g id="mid-trees" fill="#201949">
     <use xlink:href="#slope" transform="translate(-72 320) scale(1.37 1.64)"/>
     <use xlink:href="#slope" transform="translate(449 520) scale(.95 1.19)"/>
     <use xlink:href="#slope" transform="translate(1654 276) scale(-1.6 1.66)"/>
     <use xlink:href="#slope" transform="translate(1060 507) scale(-.93 1.3)"/>
   </g>
-  <g fill="#0e1133">
+  <g id="near-trees" fill="#0e1133">
     <use xlink:href="#slope" transform="translate(-78 357) scale(1.79 2.45)"/>
     <use xlink:href="#slope" transform="translate(1700 270) scale(-2.28 2.63)"/>
     <use xlink:href="#grove" transform="translate(570 695) scale(.91 1.14)"/>

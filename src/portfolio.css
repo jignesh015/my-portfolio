@@ -50,9 +50,22 @@ html:has(.home-main) { overflow: clip; overscroll-behavior: none; }
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   max-width: none; width: max(100%, 100cqh * var(--aspect));
   height: max(100%, 100cqw / var(--aspect));
-  opacity: 0;
+  overflow: hidden;
 }
-.desk-wallpaper[data-visible] { opacity: 1; animation: desk-fade-in .85s ease-in-out; }
+.desk-wallpaper[data-phase="loading"] { opacity: 0; }
+.desk-wallpaper img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  transform-origin: 50% 55%;
+}
+.desk-wallpaper[data-phase="revealing"] img { opacity: 0; }
+/* Keep the foreground navy while the forest layers are translucent. */
+.desk-wallpaper::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(transparent 50%, #0e1133cc calc(50% + 32cqh), #0e1133 calc(50% + 48cqh));
+  opacity: .85;
+  transition: opacity 1.6s ease-in-out;
+}
+.desk-wallpaper[data-phase="visible"]::after { opacity: 0; }
 @keyframes desk-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .desk-intro h1 {
   position: absolute; top: 50%; width: 100%; transform: translateY(-50%) scale(var(--title-scale, 1));
@@ -329,7 +342,7 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
 .case-summary { color: var(--muted); font-size: 16px; margin-top: 8px; line-height: 1.45; }
 .technology { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; padding: 0; margin: 10px 0 0; color: var(--amber); font-size: 13px; }
 .technology li + li { position: relative; }
-.technology li + li::before { content: '·'; position: absolute; left: -10px; }
+.technology li + li::before { content: 'Â·'; position: absolute; left: -10px; }
 .laptop-case-copy section { margin-top: 14px; }
 .laptop-case-copy h2 { font-size: 17px; margin-bottom: 4px; }
 .laptop-case-copy section p { font-size: 14px; line-height: 1.55; color: var(--muted); }
