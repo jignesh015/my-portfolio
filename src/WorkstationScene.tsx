@@ -1,11 +1,17 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import {
+  AdditiveBlending,
   AgXToneMapping,
   BackSide,
-  Box3,
+  Object3D,
+  TextureLoader,
+  SRGBColorSpace,
   BoxGeometry,
+  BufferGeometry,
   Color,
+  DoubleSide,
+  Float32BufferAttribute,
   LinearFilter,
   MathUtils,
   Matrix4,
@@ -15,6 +21,7 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
+  Points,
   Quaternion,
   Scene,
   ShaderMaterial,
@@ -25,6 +32,7 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { animateBus, arrangeDesk, busDuration } from './nightDesk';
 import { assetUrl } from './assetUrl';
 import portfolio from './content/portfolio.json';
 import { compact, desktop } from './content/desk-framing.json';
@@ -32,7 +40,7 @@ import type { DeskDestination } from './portfolioRoutes';
 
 const cameraPosition = new Vector3().fromArray(desktop.position);
 const cameraPoint = new Vector3().fromArray(desktop.target);
-const overheadPosition = new Vector3(cameraPoint.x, 2.15, cameraPoint.z + 0.08);
+const entrancePosition = new Vector3(0, .5, 1.72);
 const worldUp = new Vector3(0, 1, 0);
 const entranceDuration = 1.5;
 const zoomDuration = 0.85;
@@ -50,7 +58,16 @@ type CameraPose = {
   fov: number;
 };
 
+const lampTarget = new Object3D();
+lampTarget.position.set(-.32, 0, .012);
+lampTarget.updateMatrixWorld();
+const images = ['models/suburb.jpg', 'models/dusk.jpg'].map(assetUrl);
+useLoader.preload(TextureLoader, images);
+
 type Props = {
+  lampOn: boolean;
+  launch: number;
+  busButton: RefObject<HTMLButtonElement | null>;
   focus: DeskDestination | null;
   activeDestination: DeskDestination | null;
   renderedDestination: DeskDestination | null;
@@ -105,6 +122,9 @@ function basisToQuaternion(right: Vector3, up: Vector3, normal: Vector3, target:
 }
 
 function Desk({
+  lampOn,
+  launch,
+  busButton,
   focus,
   activeDestination,
   renderedDestination,
@@ -118,13 +138,25 @@ function Desk({
   onZoomSettled,
   onFailure,
 }: Props) {
-  const { scene } = useLoader(GLTFLoader, assetUrl(portfolio.desk.model));
+  const [{ scene }, { scene: props }] = useLoader(GLTFLoader, [assetUrl(portfolio.desk.model), assetUrl('models/night.glb')]);
+  const [sky, dusk] = useLoader(TextureLoader, images);
+  sky.colorSpace = SRGBColorSpace;
+  sky.repeat.y = 6; // Clamp the upper sky above the skyline on portrait screens.
+  const night = useMemo(() => arrangeDesk(scene, props, dusk), [scene, props, dusk]);
+  const busStart = useRef(-Infinity);
+  const lastLaunch = useRef(launch);
   const { camera, size, gl, scene: threeScene, invalidate, setDpr } = useThree();
+  useLayoutEffect(() => {
+    threeScene.environmentIntensity = lampOn ? .85 : .58;
+    // Respond immediately even when the scene is waiting on the next vapor tick.
+    invalidate();
+  }, [launch, lampOn, threeScene, invalidate]);
   const framing = size.width < 840 ? compact : desktop;
 
   const started = useRef(false);
   const settled = useRef(false);
   const elapsed = useRef(activeDestination !== null ? entranceDuration : 0);
+  const phonePose = useRef('');
   const readyFrame = useRef(0);
   const outlineTarget = useRef<DeskDestination | null>(null);
   const outlineOpacity = useRef(0);
@@ -136,42 +168,256 @@ function Desk({
   const isInitialMount = useRef(true);
 
   const fromPose = useRef<CameraPose>({
-    pos: overheadPosition.clone(),
+    pos: entrancePosition.clone(),
     quat: new Quaternion(),
     fov: desktop.fov,
   });
+  const ambientTime = useRef(0);
+  const ambientTimer = useRef<number | null>(null);
+
+  const ambientEffects = useMemo(() => {
+    // 1. Subtle warm floating dust motes inside the lamp light cone
+    let seed = 1337;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    const count = 38;
+    const positions = new Float32Array(count * 3);
+    const seeds = new Float32Array(count * 4);
+    const coneTop = new Vector3(-.454, .242, -.148);
+    const coneBottom = new Vector3(-.315, .028, -.014);
+    const axisDir = coneBottom.clone().sub(coneTop).normalize();
+    const axisU = new Vector3().crossVectors(axisDir, new Vector3(0, 0, 1)).normalize();
+    const axisV = new Vector3().crossVectors(axisDir, axisU).normalize();
+    const pt = new Vector3();
+
+    for (let i = 0; i < count; i++) {
+      const t = 0.08 + 0.88 * rand();
+      const maxR = MathUtils.lerp(0.03, 0.155, t);
+      const r = maxR * Math.sqrt(rand());
+      const angle = rand() * Math.PI * 2;
+      pt.lerpVectors(coneTop, coneBottom, t)
+        .addScaledVector(axisU, Math.cos(angle) * r)
+        .addScaledVector(axisV, Math.sin(angle) * r);
+      positions[i * 3] = pt.x;
+      positions[i * 3 + 1] = pt.y;
+      positions[i * 3 + 2] = pt.z;
+
+      const edgeWeight = Math.sin(Math.PI * t) * (1 - 0.35 * (r / maxR));
+      seeds[i * 4] = rand();
+      seeds[i * 4 + 1] = 0.28 + 0.27 * rand();
+      seeds[i * 4 + 2] = 12 + 12 * rand();
+      seeds[i * 4 + 3] = edgeWeight;
+    }
+
+    const dustGeo = new BufferGeometry();
+    dustGeo.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    dustGeo.setAttribute('aSeed', new Float32BufferAttribute(seeds, 4));
+    const dustMat = new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      blending: AdditiveBlending,
+      toneMapped: false,
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: 1 },
+        uOpacity: { value: 0 },
+      },
+      vertexShader: `
+        attribute vec4 aSeed;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        varying float vAlpha;
+
+        void main() {
+          vec3 p = position;
+          float drift = uTime * aSeed.y + aSeed.x * 6.28318;
+          p.x += sin(drift) * 0.012;
+          p.y += cos(drift * 0.8 + aSeed.x * 3.1) * 0.008;
+          p.z += sin(drift * 1.15 + 1.7) * 0.012;
+
+          vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = clamp(aSeed.z * uPixelRatio / max(0.25, -mvPos.z), 1.8, 5.4);
+          vAlpha = aSeed.w * (0.30 + 0.70 * (0.5 + 0.5 * sin(uTime * (0.7 + aSeed.y) + aSeed.x * 6.28318)));
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform float uOpacity;
+        varying float vAlpha;
+
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          float core = smoothstep(0.5, 0.0, d);
+          float glow = core * core;
+          vec3 col = mix(vec3(1.0, 0.74, 0.36), vec3(1.0, 0.95, 0.84), smoothstep(0.32, 0.0, d));
+          float a = glow * vAlpha * 0.58 * uOpacity;
+          if (a < 0.003) discard;
+          gl_FragColor = vec4(col, a);
+        }
+      `,
+    });
+    const dustPoints = new Points(dustGeo, dustMat);
+    dustPoints.renderOrder = 2;
+    dustPoints.frustumCulled = false;
+
+    // 2. Lightweight procedural wavy silk coffee vapor filaments (2-triangle billboard)
+    const steamGeo = new PlaneGeometry(0.115, 0.165, 1, 1);
+    steamGeo.translate(0, 0.0825, 0);
+    const steamMat = new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      side: DoubleSide,
+      toneMapped: false,
+      uniforms: {
+        uTime: { value: 0 },
+        uOpacity: { value: 0 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+
+        void main() {
+          vUv = uv;
+          const vec3 anchor = vec3(-.285, .073, -.061);
+          vec3 plumeUp = normalize(vec3(-0.07, 0.91, -0.40));
+          vec3 toCam = normalize(cameraPosition - anchor);
+          vec3 right = normalize(cross(plumeUp, toCam));
+          vec3 worldPos = anchor + right * position.x + plumeUp * position.y;
+          gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uOpacity;
+        varying vec2 vUv;
+
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash(i);
+          float b = hash(i + vec2(1.0, 0.0));
+          float c = hash(i + vec2(0.0, 1.0));
+          float d = hash(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+
+        float fbm(vec2 p) {
+          return noise(p) * 0.55
+            + noise(p * 2.07 + vec2(3.1, 5.7)) * 0.30
+            + noise(p * 4.31 + vec2(7.4, 1.9)) * 0.15;
+        }
+
+        void main() {
+          float y = vUv.y;
+          float t = uTime * 0.42;
+          float warpAmp = smoothstep(0.04, 0.68, y);
+
+          vec2 q = vec2(
+            fbm(vUv * vec2(2.2, 2.0) - vec2(0.0, t * 0.42)) - 0.5,
+            fbm(vUv * vec2(2.2, 2.0) + vec2(4.3, 1.7 - t * 0.36)) - 0.5
+          );
+          vec2 r = vec2(
+            fbm(vUv * vec2(3.1, 2.8) + q * 1.9 - vec2(0.0, t * 0.58)) - 0.5,
+            fbm(vUv * vec2(3.1, 2.8) + q * 1.9 + vec2(2.9, 5.1 - t * 0.50)) - 0.5
+          );
+
+          // Main curling plume
+          float cx = 0.45 + sin(y * 5.6 - t * 1.15) * 0.052 * y + q.x * 0.25 * warpAmp;
+          float dx = vUv.x - cx;
+
+          float s1 = exp(-pow((dx + (q.x * 0.09 + r.x * 0.04) * warpAmp + 0.014 * sin(y * 8.5 - t * 1.35)) / mix(0.011, 0.029, y), 2.0));
+          float s2 = exp(-pow((dx + (q.x * 0.12 - r.y * 0.045) * warpAmp - 0.016 * cos(y * 7.2 - t * 1.05)) / mix(0.009, 0.027, y), 2.0));
+          float s3 = exp(-pow((dx + (r.x * 0.07 + q.y * 0.05) * warpAmp) / mix(0.013, 0.032, y), 2.0));
+          float strands = s1 * 0.65 + s2 * 0.55 + s3 * 0.45;
+
+          float spread = mix(0.045, 0.22, smoothstep(0.0, 0.85, y));
+          float env = exp(-(dx * dx) / (spread * spread));
+          float wavePhase = dx * 28.0 + r.x * 5.4 + q.y * 3.4 + sin(y * 7.5 - t * 0.9) * 1.1;
+          float fold = pow(0.5 + 0.5 * cos(wavePhase), 6.0);
+          float veil = pow(0.5 + 0.5 * cos(wavePhase * 0.55 + 1.2), 3.0) * 0.25;
+          float ribbons = env * (fold * 1.05 + veil) * smoothstep(0.14, 0.44, y);
+
+          // Delicate secondary curl to the right (emerging from inside the cup)
+          float cx2 = 0.61 + sin(y * 7.0 - t * 1.25 + 1.4) * 0.032 * y + r.y * 0.14 * warpAmp;
+          float dx2 = vUv.x - cx2;
+          float env2 = exp(-(dx2 * dx2) / pow(mix(0.018, 0.085, y), 2.0));
+          float fold2 = pow(0.5 + 0.5 * cos(dx2 * 32.0 + r.x * 4.4 - q.x * 2.2), 5.0);
+          float wisp2 = env2 * (fold2 * 0.85 + 0.14) * smoothstep(0.06, 0.24, y) * smoothstep(0.68, 0.28, y);
+
+          float vMask = smoothstep(0.0, 0.10, y) * smoothstep(1.0, 0.28, y);
+          float hMask = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
+          float ridge = (strands * smoothstep(0.72, 0.15, y) * 0.85 + ribbons + wisp2 * 0.72) * vMask * hMask;
+          float a = clamp(ridge * 0.46, 0.0, 0.50) * uOpacity;
+          if (a < 0.003) discard;
+          gl_FragColor = vec4(vec3(0.96, 0.94, 0.91), a);
+        }
+      `,
+    });
+    const steamMesh = new Mesh(steamGeo, steamMat);
+    steamMesh.renderOrder = 2;
+    steamMesh.frustumCulled = false;
+
+    return { dustGeo, dustMat, dustPoints, steamGeo, steamMat, steamMesh };
+  }, []);
+
+  useEffect(() => () => {
+    ambientEffects.dustGeo.dispose();
+    ambientEffects.dustMat.dispose();
+    ambientEffects.steamGeo.dispose();
+    ambientEffects.steamMat.dispose();
+  }, [ambientEffects]);
+
+  useEffect(() => {
+    const clearTick = () => {
+      if (ambientTimer.current !== null) {
+        window.clearTimeout(ambientTimer.current);
+        ambientTimer.current = null;
+      }
+    };
+    const onVisibility = () => {
+      if (document.hidden) clearTick();
+      else if (activeDestination === null && !reducedMotion) invalidate();
+    };
+    if (activeDestination !== null || reducedMotion) clearTick();
+    else invalidate();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearTick();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [activeDestination, reducedMotion, invalidate]);
 
   const sceneNodes = useMemo(() => {
     scene.updateMatrixWorld(true);
 
-    const phoneNode = scene.getObjectByName('Phone');
-    if (!phoneNode) throw Error('Missing Phone node');
-    const screenCorners: CornerTriple = [
-      new Vector3(-0.0462, 0.0111, -0.0868).applyMatrix4(phoneNode.matrixWorld),
-      new Vector3(0.0462, 0.0111, -0.0868).applyMatrix4(phoneNode.matrixWorld),
-      new Vector3(-0.0462, 0.0111, 0.0868).applyMatrix4(phoneNode.matrixWorld),
-    ];
+    const phoneDisplay = scene.getObjectByName('Phone_Display');
+    if (!(phoneDisplay instanceof Mesh)) throw Error('Missing phone display mesh');
+    const screenCorners = getMeshDisplayCorners(phoneDisplay);
 
     const handheldNode = scene.getObjectByName('Handheld');
     const handheldDisplay = scene.getObjectByName('Handheld_Display');
     if (!handheldNode || !(handheldDisplay instanceof Mesh)) throw Error('Missing Handheld display mesh');
     const handheldScreenCorners = getMeshDisplayCorners(handheldDisplay);
-    const handheldBox = new Box3().setFromObject(handheldNode);
-    const faceY = handheldScreenCorners[0].y + 0.0006;
+    const right = handheldScreenCorners[1].clone().sub(handheldScreenCorners[0]).normalize();
+    const up = handheldScreenCorners[0].clone().sub(handheldScreenCorners[2]).normalize();
+    const center = handheldScreenCorners[1].clone().lerp(handheldScreenCorners[2], .5);
+    const faceCorner = (x: number, y: number) => center.clone().addScaledVector(right, x).addScaledVector(up, y);
     const handheldFaceCorners: CornerTriple = [
-      new Vector3(handheldBox.min.x, faceY, handheldBox.min.z),
-      new Vector3(handheldBox.max.x, faceY, handheldBox.min.z),
-      new Vector3(handheldBox.min.x, faceY, handheldBox.max.z),
+      faceCorner(-.118, .051), faceCorner(.118, .051), faceCorner(-.118, -.051),
     ];
-    const handheldCenter = handheldBox.getCenter(new Vector3());
-    handheldCenter.y = handheldScreenCorners[0].y;
     const handheldPoseBase = {
-      center: handheldCenter,
-      right: new Vector3(1, 0, 0),
-      up: new Vector3(0, 0, -1),
-      normal: new Vector3(0, 1, 0),
-      fitW: (handheldBox.max.x - handheldBox.min.x) * 1.07,
-      fitH: (handheldBox.max.z - handheldBox.min.z) * 1.22,
+      center, right, up,
+      normal: new Vector3().crossVectors(right, up),
+      fitW: .255,
+      fitH: .125,
     };
 
     const laptopDisplay = scene.getObjectByName('Laptop_Display');
@@ -188,8 +434,8 @@ function Desk({
       right: laptopRight,
       up: laptopUp,
       normal: laptopNormal,
-      fitW: 0.3932 * 1.07,
-      fitH: 0.200 * 1.2,
+      fitW: .46,
+      fitH: .27,
     };
 
     const notebookNode = scene.getObjectByName('Notebook');
@@ -199,22 +445,11 @@ function Desk({
     if (!notebookNode || !notebookFrontCover || !(notebookPages instanceof Mesh) || !notebookStrap) {
       throw Error('Missing Notebook nodes');
     }
-    const notebookBaseX = notebookNode.position.x;
-    const notebookSlideX = 0.04;
-    const notebookQuat = notebookNode.getWorldQuaternion(new Quaternion());
-    const notebookRight = new Vector3(1, 0, 0).applyQuaternion(notebookQuat).normalize();
-    const notebookUp = new Vector3(0, 0, -1).applyQuaternion(notebookQuat).normalize();
-    const notebookNormal = new Vector3(0, 1, 0).applyQuaternion(notebookQuat).normalize();
-    const notebookOpenCenterLocal = new Vector3(-0.067, 0.0195, 0);
-    const notebookOpenCenter = notebookOpenCenterLocal
-      .clone()
-      .applyMatrix4(notebookNode.matrixWorld)
-      .addScaledVector(new Vector3(1, 0, 0), notebookSlideX);
     const notebookPoseBase = {
-      center: notebookOpenCenter,
-      right: notebookRight,
-      up: notebookUp,
-      normal: notebookNormal,
+      center: new Vector3(-.067, .0195, 0).applyQuaternion(night.opened).add(night.reading),
+      right: new Vector3(1, 0, 0),
+      up: new Vector3(0, 1, 0),
+      normal: new Vector3(0, 0, 1),
       fitW: 0.312 * 1.1,
       fitH: 0.214 * 1.2,
     };
@@ -231,8 +466,6 @@ function Desk({
       notebookFrontCover,
       notebookPages,
       notebookStrap,
-      notebookBaseX,
-      notebookSlideX,
       notebookPoseBase,
       notebookLocalCorners: [
         new Vector3(-0.207, 0.0195, -0.099),
@@ -268,7 +501,7 @@ function Desk({
     return () => {
       sceneNodes.notebookFrontCover.remove(innerPage);
       innerPageGeo.dispose();
-      sceneNodes.notebookNode.position.x = sceneNodes.notebookBaseX;
+      sceneNodes.notebookNode.position.copy(night.rest);
       sceneNodes.notebookFrontCover.rotation.z = 0;
       sceneNodes.notebookStrap.visible = true;
       sceneNodes.laptopOverlay.visible = true;
@@ -380,15 +613,6 @@ function Desk({
   }, [outlineResources]);
 
   useLayoutEffect(() => {
-    scene.traverse(object => {
-      if (object instanceof Mesh && object.material instanceof MeshBasicMaterial && object.material.userData.bakedLighting) {
-        // The unlit desk texture and beam already contain their final colors.
-        object.material.toneMapped = false;
-      }
-    });
-  }, [scene]);
-
-  useLayoutEffect(() => {
     if (!(camera instanceof PerspectiveCamera) || !size.width || !size.height) return;
     camera.aspect = size.width / size.height;
     camera.updateProjectionMatrix();
@@ -460,7 +684,6 @@ function Desk({
     envScene.add(room, topCard, lampCard, coolCard);
     const envTarget = pmrem.fromScene(envScene, 0.04);
     threeScene.environment = envTarget.texture;
-    threeScene.environmentIntensity = 0.85;
     invalidate();
 
     return () => {
@@ -491,7 +714,21 @@ function Desk({
   useFrame((_, delta) => {
     if (!(camera instanceof PerspectiveCamera) || !size.width || !size.height) return;
 
-    const dt = Math.min(delta, 0.12);
+    const now = performance.now() / 1000;
+    const duration = reducedMotion ? .25 : busDuration;
+    if (lastLaunch.current !== launch) {
+      lastLaunch.current = launch;
+      if (now - busStart.current >= duration) busStart.current = now;
+    }
+    if (zoomTarget.current) busStart.current = -Infinity;
+    const elapsedBus = now - busStart.current;
+    const running = animateBus(night.camper, night.busContact, elapsedBus, size.width / size.height, reducedMotion);
+    const button = busButton.current;
+    if (button && button.disabled !== (elapsedBus < duration)) button.disabled = elapsedBus < duration;
+    night.glow.visible = lampOn;
+    night.games.visible = renderedDestination !== 'games';
+    night.bulb.emissiveIntensity = lampOn ? 5 : 0;
+    const dt = Math.min(delta, .05);
     if (reducedMotion) elapsed.current = entranceDuration;
     else if (started.current && zoomTarget.current === null) {
       elapsed.current = Math.min(entranceDuration, elapsed.current + dt);
@@ -503,7 +740,7 @@ function Desk({
     const restFov = MathUtils.radToDeg(2 * Math.atan(Math.tan(halfAngle) * fit));
 
     const progress = MathUtils.smootherstep(elapsed.current, 0, entranceDuration);
-    scratch.restPos.lerpVectors(overheadPosition, cameraPosition, progress);
+    scratch.restPos.lerpVectors(entrancePosition, cameraPosition, progress);
     scratch.restPos.x += framing.offsetX;
     scratch.lookTarget.set(cameraPoint.x + framing.offsetX, cameraPoint.y, cameraPoint.z);
     scratch.restNormal.subVectors(scratch.restPos, scratch.lookTarget).normalize();
@@ -556,8 +793,11 @@ function Desk({
     else if (notebookOpen.current > nbTarget) notebookOpen.current = Math.max(nbTarget, notebookOpen.current - dt * 1.35);
 
     const openEased = MathUtils.smootherstep(notebookOpen.current, 0, 1);
-    sceneNodes.notebookNode.position.x = sceneNodes.notebookBaseX + sceneNodes.notebookSlideX * openEased;
-    sceneNodes.notebookFrontCover.rotation.z = MathUtils.degToRad(177) * openEased;
+    const lift = MathUtils.smoothstep(openEased, 0, .65);
+    sceneNodes.notebookNode.position.lerpVectors(night.rest, night.reading, lift);
+    sceneNodes.notebookNode.scale.y = MathUtils.lerp(1.82, 1, lift);
+    sceneNodes.notebookNode.quaternion.slerpQuaternions(night.closed, night.opened, MathUtils.smoothstep(lift, .46, 1));
+    sceneNodes.notebookFrontCover.rotation.z = MathUtils.degToRad(177) * MathUtils.smoothstep(openEased, .42, 1);
     sceneNodes.notebookStrap.visible = openEased < 0.12;
     const innerPage = sceneNodes.notebookFrontCover.children[sceneNodes.notebookFrontCover.children.length - 1];
     if (innerPage) innerPage.visible = openEased > 0.01;
@@ -575,7 +815,10 @@ function Desk({
     sceneNodes.laptopOverlay.visible = !(renderedDestination === 'work' && screenOpacity > 0.55);
 
     const phoneEl = phoneScreen.current;
-    if (phoneEl) {
+    // Avoid layout reads and DOM writes during idle vapor frames.
+    const frameKey = progress === 1 && zoomT.current === 1 ? size.width + 'x' + size.height + activeZoom : '';
+    if (phoneEl && (!frameKey || frameKey !== phonePose.current)) {
+      phonePose.current = frameKey;
       projectPlaneToElement(phoneEl, sceneNodes.screenCorners, camera, size.width, size.height, scratch.phoneProjected);
     }
 
@@ -600,6 +843,21 @@ function Desk({
         controlsEl.style.opacity = String(screenOpacity);
       }
     }
+
+    if (!reducedMotion) ambientTime.current += Math.min(delta, 0.1);
+    const ambientFade = reducedMotion
+      ? 0
+      : activeZoom !== null
+        ? 1 - MathUtils.smoothstep(zoomEased, 0.0, 0.55)
+        : renderedDestination !== null
+          ? MathUtils.smoothstep(zoomEased, 0.45, 1.0)
+          : progress;
+
+    ambientEffects.dustMat.uniforms.uTime.value = ambientTime.current;
+    ambientEffects.dustMat.uniforms.uPixelRatio.value = gl.getPixelRatio();
+    ambientEffects.dustMat.uniforms.uOpacity.value = lampOn ? ambientFade : 0;
+    ambientEffects.steamMat.uniforms.uTime.value = ambientTime.current;
+    ambientEffects.steamMat.uniforms.uOpacity.value = ambientFade;
 
     const wantOutline = focus && !activeZoom ? 1 : 0;
     const fadeFactor = reducedMotion ? 1 : 1 - Math.exp(-Math.min(delta, 0.06) * 14);
@@ -671,31 +929,57 @@ function Desk({
       zoomNotified.current = true;
       onZoomSettled(activeZoom);
     }
-    if (progress < 1 || !zoomSettledNow || Math.abs(outlineOpacity.current - wantOutline) > 0.002) {
+    if (running || progress < 1 || !zoomSettledNow || Math.abs(outlineOpacity.current - wantOutline) > 0.002) {
+      if (ambientTimer.current !== null) {
+        window.clearTimeout(ambientTimer.current);
+        ambientTimer.current = null;
+      }
       invalidate();
+    } else if (activeZoom === null && !reducedMotion && !document.hidden && ambientTimer.current === null) {
+      ambientTimer.current = window.setTimeout(() => {
+        ambientTimer.current = null;
+        invalidate();
+      }, 33);
     }
   }, 1);
 
   // The GLB stays cached across resize and focus changes.
-  return <primitive object={scene} />;
+  return (
+    <>
+      {/* Mount with the loaded meshes so the cached shadow includes every static caster. */}
+      <spotLight target={lampTarget} color="#ffac52" position={[-.447, .238, -.146]} angle={1.08} penumbra={.7}
+        intensity={lampOn ? 1.2 : 0} distance={1.15} castShadow shadow-mapSize={[512, 512]}
+        shadow-camera-near={.02} shadow-camera-far={1.2} shadow-bias={-.0006}
+        shadow-autoUpdate={false} shadow-needsUpdate />
+      <primitive object={scene} />
+      <primitive object={props} />
+      <mesh position={[0, 1.904, -.51]}>
+        <planeGeometry args={[1.84, 3.636]} />
+        <meshBasicMaterial map={sky} toneMapped={false} />
+      </mesh>
+      <primitive object={ambientEffects.dustPoints} />
+      <primitive object={ambientEffects.steamMesh} />
+    </>
+  );
 }
 
 export default function WorkstationScene(props: Props) {
   return (
     <Canvas
+      style={{ pointerEvents: 'none' }}
+      shadows="percentage"
       frameloop="demand"
-      camera={{ position: overheadPosition, fov: desktop.fov, near: 0.01, far: 8 }}
-      gl={{ antialias: true, powerPreference: 'low-power' }}
+      camera={{ position: entrancePosition, fov: desktop.fov, near: 0.01, far: 8 }}
+      gl={{ alpha: true, antialias: true, powerPreference: 'low-power' }}
       onCreated={({ gl }) => {
         gl.toneMapping = AgXToneMapping;
         gl.toneMappingExposure = 1.04;
       }}
     >
       <color attach="background" args={['#140b06']} />
-      <hemisphereLight args={['#f0d5b8', '#4a2e1d', 0.72]} />
-      <directionalLight color="#ffd9ae" position={[-0.15, 1.15, 0.48]} intensity={1.25} />
-      <directionalLight color="#bfd0ff" position={[0.55, 0.67, -0.32]} intensity={0.34} />
-      <pointLight color="#ffaa4c" position={[-0.19, 0.24, -0.22]} intensity={0.65} distance={1.25} decay={2} />
+      <hemisphereLight args={['#b9ccff', '#674b57']} intensity={props.lampOn ? 1 : .68} />
+      <directionalLight color="#ffdebd" position={[-.15, 1.15, .48]} intensity={props.lampOn ? .83 : .15} />
+      <directionalLight color="#99baff" position={[.55, .67, -.32]} intensity={props.lampOn ? 1.25 : 1} />
       <Suspense fallback={null}>
         <Desk {...props} />
       </Suspense>

@@ -17,7 +17,7 @@ export function ContactButton({ className }: { className?: string }) {
   );
 }
 
-function hotspotStyle(id: DeskDestination): CSSProperties {
+function hotspotStyle(id: keyof typeof desktop.bounds): CSSProperties {
   const [left, top, right, bottom] = desktop.bounds[id];
   const [compactLeft, compactTop, compactRight, compactBottom] = compact.bounds[id];
   return {
@@ -64,6 +64,9 @@ export default function Workstation({
   const lastTriggerRef = useRef<HTMLElement | null>(null);
   const prevActiveRef = useRef<DeskDestination | null>(activeDestination);
 
+  const [lampOn, setLampOn] = useState(true);
+  const busButton = useRef<HTMLButtonElement>(null);
+  const [launch, setLaunch] = useState(0);
   const [live, setLive] = useState(false);
   const [ready, setReady] = useState(false);
   const [settled, setSettled] = useState(false);
@@ -185,6 +188,9 @@ export default function Workstation({
             <SceneBoundary onFailure={showBackground}>
               <Suspense fallback={null}>
                 <WorkstationScene
+                  lampOn={lampOn}
+                  launch={launch}
+                  busButton={busButton}
                   focus={focus}
                   activeDestination={activeDestination}
                   renderedDestination={renderedDestination}
@@ -203,6 +209,13 @@ export default function Workstation({
           </div>
         )}
         <div className="desk-hotspots" inert={!settled || activeDestination !== null}>
+          <button className="desk-hotspot" style={hotspotStyle('lamp')} aria-label="Desk lamp"
+            aria-pressed={lampOn} onClick={() => setLampOn(on => !on)}>
+            <span>Turn {lampOn ? 'off' : 'on'} lamp</span>
+          </button>
+          <button ref={busButton} className="desk-hotspot" style={hotspotStyle('bus')} onClick={() => setLaunch(n => n + 1)}>
+            <span>Launch bus</span>
+          </button>
           {destinations.map(id => (
             <a
               key={id}

@@ -25,7 +25,8 @@ const sceneChunks = assets.filter(name => /^WorkstationScene.*\.js$/.test(name))
 if (sceneChunks.length !== 1) throw Error('Expected one deferred 3D chunk');
 const sceneChunk = await readFile(`dist/assets/${sceneChunks[0]}`);
 const model = await size(portfolio.desk.model);
-const deferred3D = gzipSync(sceneChunk).length + model;
+const additions = await Promise.all(['night.glb', 'suburb.jpg', 'dusk.jpg'].map(file => size('models/' + file)));
+const deferred3D = gzipSync(sceneChunk).length + model + additions.reduce((a, b) => a + b, 0);
 if (deferred3D > 1_500_000) throw Error('Deferred 3D transfer exceeds 1.5 MB');
 const largestVideo = Math.max(...await Promise.all(games.map(game => size(game.video))));
 if (largestVideo > 400_000) throw Error('A gameplay preview exceeds 400 KB');
