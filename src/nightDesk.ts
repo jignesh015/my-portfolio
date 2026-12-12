@@ -41,7 +41,7 @@ export function arrangeDesk(scene: Object3D, props: Object3D, dusk: Texture) {
   handheld.rotation.x = 1.354;
   handheld.position.set(-.4, .064, .14);
   const phone = node('Phone');
-  phone.rotation.x = 1.395;
+  phone.rotation.set(1.395, 0, 0);
   phone.position.set(.383, .103, -.008);
   const book = node('Notebook');
   book.rotation.set(upright, upright, 0, 'YXZ');
