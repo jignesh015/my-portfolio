@@ -1,6 +1,6 @@
 import {
   MathUtils, AdditiveBlending, CanvasTexture, Color, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
-  NoBlending, RepeatWrapping, PlaneGeometry, Quaternion, SRGBColorSpace, Texture, Vector3,
+  NoBlending, RepeatWrapping, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3,
 } from 'three';
 
 const upright = Math.PI / 2;
@@ -26,7 +26,7 @@ function spineLabel() {
   return label;
 }
 
-export function arrangeDesk(scene: Object3D, props: Object3D, dusk: Texture) {
+export function arrangeDesk(scene: Object3D, props: Object3D) {
   const node = (name: string) => scene.getObjectByName(name)!;
   const laptop = node('Laptop');
   laptop.position.set(0, .001, .044);
@@ -57,37 +57,14 @@ export function arrangeDesk(scene: Object3D, props: Object3D, dusk: Texture) {
       color: 0, transparent: true, opacity: 0, blending: NoBlending, toneMapped: false,
     });
     book.add(spineLabel());
-    dusk.colorSpace = SRGBColorSpace;
     const display = node('Laptop_Display') as Mesh;
-    const screen = new Mesh(new PlaneGeometry(.328, .174), new MeshBasicMaterial({ map: dusk, toneMapped: false }));
+    const screen = new Mesh(new PlaneGeometry(.328, .174), new MeshBasicMaterial({ color: 0x101333, toneMapped: false }));
+    screen.name = 'Laptop_Wallpaper';
     screen.rotation.x = -upright;
     screen.position.set(0, .00632, -.108);
     node('Laptop_Lid').add(screen);
     display.visible = false;
-    const overlay = node('Laptop_DisplayOverlay');
-    overlay.children.forEach(child => child.visible = false);
-    const image = document.createElement('canvas');
-    image.width = 512;
-    image.height = 256;
-    const ctx = image.getContext('2d')!;
-    ctx.shadowColor = '#170d35';
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetY = 5;
-    ctx.fillStyle = '#ffa92e';
-    ctx.fillRect(193, 38, 126, 84);
-    ctx.fillRect(193, 26, 55, 15);
-    ctx.fillStyle = '#ffdc73';
-    ctx.fillRect(193, 53, 126, 69);
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 72px monospace';
-    ctx.fillStyle = '#fff6df';
-    ctx.fillText('Work', 256, 209);
-    const map = new CanvasTexture(image);
-    map.colorSpace = SRGBColorSpace;
-    const title = new Mesh(new PlaneGeometry(.14, .07), new MeshBasicMaterial({ map, transparent: true, toneMapped: false }));
-    title.rotation.x = -upright;
-    title.position.z = -.108;
-    overlay.add(title);
+    node('Laptop_DisplayOverlay').visible = false;
     const games = document.createElement('canvas');
     games.width = 384;
     games.height = 88;

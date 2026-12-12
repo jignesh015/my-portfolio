@@ -40,7 +40,6 @@ import type { DeskDestination } from './portfolioRoutes';
 
 const cameraPosition = new Vector3().fromArray(desktop.position);
 const cameraPoint = new Vector3().fromArray(desktop.target);
-const entrancePosition = new Vector3(0, .5, 1.72);
 const worldUp = new Vector3(0, 1, 0);
 const entranceDuration = 1.5;
 const zoomDuration = 0.85;
@@ -61,8 +60,10 @@ type CameraPose = {
 const lampTarget = new Object3D();
 lampTarget.position.set(-.32, 0, .012);
 lampTarget.updateMatrixWorld();
-const images = ['models/suburb.jpg', 'models/dusk.jpg'].map(assetUrl);
-useLoader.preload(TextureLoader, images);
+const models = [assetUrl(portfolio.desk.model), assetUrl('models/night.glb')];
+useLoader.preload(GLTFLoader, models);
+const skyUrl = assetUrl('models/suburb.jpg');
+useLoader.preload(TextureLoader, skyUrl);
 
 type Props = {
   lampOn: boolean;
@@ -72,7 +73,9 @@ type Props = {
   activeDestination: DeskDestination | null;
   renderedDestination: DeskDestination | null;
   projected: boolean;
+  entered: boolean;
   reducedMotion: boolean;
+  lockScreen: RefObject<HTMLDivElement | null>;
   phoneScreen: RefObject<HTMLDivElement | null>;
   deviceScreen: RefObject<HTMLDivElement | null>;
   handheldControls: RefObject<HTMLDivElement | null>;
@@ -129,7 +132,9 @@ function Desk({
   activeDestination,
   renderedDestination,
   projected,
+  entered,
   reducedMotion,
+  lockScreen,
   phoneScreen,
   deviceScreen,
   handheldControls,
@@ -138,11 +143,11 @@ function Desk({
   onZoomSettled,
   onFailure,
 }: Props) {
-  const [{ scene }, { scene: props }] = useLoader(GLTFLoader, [assetUrl(portfolio.desk.model), assetUrl('models/night.glb')]);
-  const [sky, dusk] = useLoader(TextureLoader, images);
+  const [{ scene }, { scene: props }] = useLoader(GLTFLoader, models);
+  const sky = useLoader(TextureLoader, skyUrl);
   sky.colorSpace = SRGBColorSpace;
   sky.repeat.y = 6; // Clamp the upper sky above the skyline on portrait screens.
-  const night = useMemo(() => arrangeDesk(scene, props, dusk), [scene, props, dusk]);
+  const night = useMemo(() => arrangeDesk(scene, props), [scene, props]);
   const busStart = useRef(-Infinity);
   const lastLaunch = useRef(launch);
   const { camera, size, gl, scene: threeScene, invalidate, setDpr } = useThree();
@@ -150,7 +155,7 @@ function Desk({
     threeScene.environmentIntensity = lampOn ? .85 : .58;
     // Respond immediately even when the scene is waiting on the next vapor tick.
     invalidate();
-  }, [launch, lampOn, threeScene, invalidate]);
+  }, [launch, lampOn, threeScene, invalidate, entered]);
   const framing = size.width < 840 ? compact : desktop;
 
   const started = useRef(false);
@@ -168,7 +173,7 @@ function Desk({
   const isInitialMount = useRef(true);
 
   const fromPose = useRef<CameraPose>({
-    pos: entrancePosition.clone(),
+    pos: cameraPosition.clone(),
     quat: new Quaternion(),
     fov: desktop.fov,
   });
@@ -420,10 +425,14 @@ function Desk({
       fitH: .125,
     };
 
-    const laptopDisplay = scene.getObjectByName('Laptop_Display');
-    const laptopOverlay = scene.getObjectByName('Laptop_DisplayOverlay');
-    if (!(laptopDisplay instanceof Mesh) || !laptopOverlay) throw Error('Missing Laptop display nodes');
-    const laptopScreenCorners = getMeshDisplayCorners(laptopDisplay);
+    const wallpaper = scene.getObjectByName('Laptop_Wallpaper');
+    if (!(wallpaper instanceof Mesh)) throw Error('Missing laptop wallpaper');
+    wallpaper.geometry.computeBoundingBox();
+    const { min, max } = wallpaper.geometry.boundingBox!;
+    const laptopScreenCorners: CornerTriple = [
+      new Vector3(min.x, max.y, 0), new Vector3(max.x, max.y, 0), new Vector3(min.x, min.y, 0),
+    ];
+    for (const corner of laptopScreenCorners) corner.applyMatrix4(wallpaper.matrixWorld);
     const laptopRight = laptopScreenCorners[1].clone().sub(laptopScreenCorners[0]).normalize();
     const laptopDown = laptopScreenCorners[2].clone().sub(laptopScreenCorners[0]).normalize();
     const laptopUp = laptopDown.clone().negate();
@@ -460,7 +469,6 @@ function Desk({
       handheldFaceCorners,
       handheldPoseBase,
       laptopScreenCorners,
-      laptopOverlay,
       laptopPoseBase,
       notebookNode,
       notebookFrontCover,
@@ -474,6 +482,25 @@ function Desk({
       ] as CornerTriple,
     };
   }, [scene]);
+
+  // Crop the wallpaper to the viewport aspect. This same rectangle defines
+  // both the opening camera frustum and the projection of the loading HTML.
+  const lock = useMemo(() => {
+    const { laptopScreenCorners: corners, laptopPoseBase: pose } = sceneNodes;
+    const aspect = size.width / size.height;
+    const displayWidth = corners[0].distanceTo(corners[1]);
+    const displayHeight = corners[0].distanceTo(corners[2]);
+    const height = Math.min(displayHeight, displayWidth / aspect);
+    const corner = (x: number, y: number) => pose.center.clone()
+      .addScaledVector(pose.right, x * height * aspect).addScaledVector(pose.up, y * height);
+    const distance = height / (2 * Math.tan(MathUtils.degToRad(desktop.fov / 2)));
+    return {
+      displayAspect: displayWidth / displayHeight,
+      corners: [corner(-.5, .5), corner(.5, .5), corner(-.5, -.5)] as CornerTriple,
+      position: pose.center.clone().addScaledVector(pose.normal, distance),
+      rotation: new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(pose.right, pose.up, pose.normal)),
+    };
+  }, [sceneNodes, size.width, size.height]);
 
   const scratch = useMemo(() => ({
     phoneProjected: [new Vector4(), new Vector4(), new Vector4()] as [Vector4, Vector4, Vector4],
@@ -504,7 +531,6 @@ function Desk({
       sceneNodes.notebookNode.position.copy(night.rest);
       sceneNodes.notebookFrontCover.rotation.z = 0;
       sceneNodes.notebookStrap.visible = true;
-      sceneNodes.laptopOverlay.visible = true;
     };
   }, [sceneNodes]);
 
@@ -631,7 +657,6 @@ function Desk({
       zoomTarget.current = activeDestination;
       if (activeDestination !== null) {
         elapsed.current = entranceDuration;
-        settled.current = true;
         zoomT.current = 1;
         zoomNotified.current = false;
         notebookOpen.current = activeDestination === 'experience' ? 1 : 0;
@@ -647,7 +672,6 @@ function Desk({
     }
     if (activeDestination !== null && elapsed.current < entranceDuration) {
       elapsed.current = entranceDuration;
-      settled.current = true;
     }
     zoomTarget.current = activeDestination;
     zoomT.current = reducedMotion ? 1 : 0;
@@ -729,9 +753,8 @@ function Desk({
     night.games.visible = renderedDestination !== 'games';
     night.bulb.emissiveIntensity = lampOn ? 5 : 0;
     const dt = Math.min(delta, .05);
-    if (reducedMotion) elapsed.current = entranceDuration;
-    else if (started.current && zoomTarget.current === null) {
-      elapsed.current = Math.min(entranceDuration, elapsed.current + dt);
+    if (entered && zoomTarget.current === null) {
+      elapsed.current = reducedMotion ? entranceDuration : Math.min(entranceDuration, elapsed.current + dt);
     }
 
     const aspect = size.width / size.height;
@@ -740,7 +763,7 @@ function Desk({
     const restFov = MathUtils.radToDeg(2 * Math.atan(Math.tan(halfAngle) * fit));
 
     const progress = MathUtils.smootherstep(elapsed.current, 0, entranceDuration);
-    scratch.restPos.lerpVectors(entrancePosition, cameraPosition, progress);
+    scratch.restPos.copy(cameraPosition);
     scratch.restPos.x += framing.offsetX;
     scratch.lookTarget.set(cameraPoint.x + framing.offsetX, cameraPoint.y, cameraPoint.z);
     scratch.restNormal.subVectors(scratch.restPos, scratch.lookTarget).normalize();
@@ -774,6 +797,10 @@ function Desk({
         camera.quaternion.slerpQuaternions(fromPose.current.quat, scratch.targetQuat, zoomEased);
         camera.fov = MathUtils.lerp(fromPose.current.fov, desktop.fov, zoomEased);
       }
+    } else if (progress < 1) {
+      camera.position.lerpVectors(lock.position, scratch.restPos, progress);
+      camera.quaternion.slerpQuaternions(lock.rotation, scratch.restQuat, progress);
+      camera.fov = MathUtils.lerp(desktop.fov, restFov, progress);
     } else if (zoomT.current >= 1) {
       camera.position.copy(scratch.restPos);
       camera.quaternion.copy(scratch.restQuat);
@@ -812,13 +839,20 @@ function Desk({
       screenOpacity = reducedMotion ? 0 : 1 - MathUtils.smoothstep(zoomEased, 0, 0.42);
     }
 
-    sceneNodes.laptopOverlay.visible = !(renderedDestination === 'work' && screenOpacity > 0.55);
-
     const phoneEl = phoneScreen.current;
     // Avoid layout reads and DOM writes during idle vapor frames.
     const frameKey = progress === 1 && zoomT.current === 1 ? size.width + 'x' + size.height + activeZoom : '';
     if (phoneEl && (!frameKey || frameKey !== phonePose.current)) {
       phonePose.current = frameKey;
+      const intro = lockScreen.current;
+      if (intro) {
+        projectPlaneToElement(intro, lock.corners, camera, size.width, size.height, scratch.screenProjected);
+        intro.style.setProperty('--display-aspect', String(lock.displayAspect));
+        // Let the name fill the newly revealed width on portrait screens.
+        const titleScale = MathUtils.lerp(1, Math.max(1, 1 / aspect), progress);
+        intro.style.setProperty('--title-scale', String(titleScale));
+        intro.style.setProperty('--details', String(1 - MathUtils.smoothstep(progress, .12, .65)));
+      }
       projectPlaneToElement(phoneEl, sceneNodes.screenCorners, camera, size.width, size.height, scratch.phoneProjected);
     }
 
@@ -929,13 +963,13 @@ function Desk({
       zoomNotified.current = true;
       onZoomSettled(activeZoom);
     }
-    if (running || progress < 1 || !zoomSettledNow || Math.abs(outlineOpacity.current - wantOutline) > 0.002) {
+    if (running || (entered && progress < 1) || !zoomSettledNow || Math.abs(outlineOpacity.current - wantOutline) > 0.002) {
       if (ambientTimer.current !== null) {
         window.clearTimeout(ambientTimer.current);
         ambientTimer.current = null;
       }
       invalidate();
-    } else if (activeZoom === null && !reducedMotion && !document.hidden && ambientTimer.current === null) {
+    } else if (progress === 1 && activeZoom === null && !reducedMotion && !document.hidden && ambientTimer.current === null) {
       ambientTimer.current = window.setTimeout(() => {
         ambientTimer.current = null;
         invalidate();
@@ -969,7 +1003,7 @@ export default function WorkstationScene(props: Props) {
       style={{ pointerEvents: 'none' }}
       shadows="percentage"
       frameloop="demand"
-      camera={{ position: entrancePosition, fov: desktop.fov, near: 0.01, far: 8 }}
+      camera={{ position: cameraPosition, fov: desktop.fov, near: 0.01, far: 8 }}
       gl={{ alpha: true, antialias: true, powerPreference: 'low-power' }}
       onCreated={({ gl }) => {
         gl.toneMapping = AgXToneMapping;

@@ -14,57 +14,6 @@ import {
 import Socials from './Socials';
 import Workstation, { ContactButton, contactPopoverId } from './Workstation';
 
-function DownloadCV() {
-  return <a className="cv-link" href={assetUrl(portfolio.cv)} download>Download CV</a>;
-}
-
-function Header({
-  page,
-  isZoomed,
-  onNavigate,
-}: {
-  page: Page;
-  isZoomed: boolean;
-  onNavigate: (path: string) => void;
-}) {
-  return (
-    <header className="masthead masthead-home" data-zoomed={isZoomed || undefined} inert={isZoomed || undefined}>
-      <div className="site-width masthead-inner">
-        <a
-          className="identity"
-          href={portfolioUrl()}
-          onClick={event => {
-            if (!isPlainClick(event)) return;
-            event.preventDefault();
-            onNavigate('');
-          }}
-        >
-          <img src={assetUrl('favicon.svg')} width="38" height="32" alt="" />
-          <span>{portfolio.alias}</span>
-        </a>
-        <nav className="top-nav" aria-label="Main navigation">
-          {destinations.map(id => (
-            <a
-              href={portfolioUrl(id)}
-              key={id}
-              aria-current={page.kind === id ? 'page' : undefined}
-              onClick={event => {
-                if (!isPlainClick(event)) return;
-                event.preventDefault();
-                onNavigate(id);
-              }}
-            >
-              {portfolio.sections[id].short}
-            </a>
-          ))}
-          <ContactButton />
-        </nav>
-        <DownloadCV />
-      </div>
-    </header>
-  );
-}
-
 export default function App({ page: initialPage }: { page: Page }) {
   const [page, setPage] = useState<Page>(initialPage);
   const contactPanel = useRef<HTMLElement>(null);
@@ -99,27 +48,9 @@ export default function App({ page: initialPage }: { page: Page }) {
   return (
     <>
       <a className="skip-link" href="#main">Skip to content</a>
-      <Header page={page} isZoomed={isZoomed} onNavigate={navigatePath} />
       <main id="main" className="home-main" tabIndex={-1}>
         <section className="desk-home" id="home" aria-labelledby="home-title" data-zoomed={isZoomed || undefined}>
           <div className="desk-stage">
-            <div className="desk-intro" inert={isZoomed || undefined}>
-              <h1 id="home-title">{portfolio.name}</h1>
-              <p className="intro-role">{portfolio.role}</p>
-              <p className="intro-location">{portfolio.location}</p>
-              <p className="intro-text">{portfolio.intro}</p>
-              <a
-                className="text-action desktop-work-link"
-                href={portfolioUrl('work')}
-                onClick={event => {
-                  if (!isPlainClick(event)) return;
-                  event.preventDefault();
-                  navigatePath('work');
-                }}
-              >
-                Explore professional work
-              </a>
-            </div>
             <Workstation
               page={page}
               onNavigate={navigatePath}
@@ -149,6 +80,7 @@ export default function App({ page: initialPage }: { page: Page }) {
             <h2 id="contact-title">{portfolio.contact.title}</h2>
             <p>{portfolio.contact.description}</p>
             <Socials />
+            <a className="cv-link" href={assetUrl(portfolio.cv)} download>Download CV</a>
             <button type="button" className="contact-close" aria-label="Close contact" popoverTarget={contactPopoverId} popoverTargetAction="hide">×</button>
           </section>
         </section>

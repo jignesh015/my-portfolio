@@ -1,4 +1,6 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { preload } from 'react-dom';
+import { assetUrl } from './assetUrl';
 import portfolio from './content/portfolio.json';
 import { compact, desktop } from './content/desk-framing.json';
 import { LaptopDevice, NotebookDevice } from './DeviceScreens';
@@ -57,6 +59,7 @@ export default function Workstation({
   onSelectFilter,
 }: Props) {
   const activeDestination: DeskDestination | null = page.kind === 'home' ? null : page.kind;
+  const lockScreen = useRef<HTMLDivElement>(null);
   const phoneScreen = useRef<HTMLDivElement>(null);
   const deviceScreen = useRef<HTMLDivElement>(null);
   const handheldControls = useRef<HTMLDivElement>(null);
@@ -67,8 +70,11 @@ export default function Workstation({
   const [lampOn, setLampOn] = useState(true);
   const busButton = useRef<HTMLButtonElement>(null);
   const [launch, setLaunch] = useState(0);
+  const [wallpaper, setWallpaper] = useState<'idle' | 'loading' | 'fading' | 'visible' | 'failed'>('idle');
+  const [failed, setFailed] = useState(false);
   const [live, setLive] = useState(false);
   const [ready, setReady] = useState(false);
+  const [entered, setEntered] = useState(activeDestination !== null);
   const [settled, setSettled] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [compactScreen, setCompactScreen] = useState(false);
@@ -79,13 +85,35 @@ export default function Workstation({
 
   const projected = live && ready && !useOverlay;
 
+  useEffect(() => {
+    const load = () => setWallpaper('loading');
+    if (document.readyState === 'complete') load();
+    else window.addEventListener('load', load, { once: true });
+    return () => window.removeEventListener('load', load);
+  }, []);
+
+  // A stalled image or disabled CSS animation must not block the desk.
+  useEffect(() => {
+    if (wallpaper !== 'loading' && wallpaper !== 'fading') return;
+    const timeout = window.setTimeout(() => setWallpaper(wallpaper === 'loading' ? 'failed' : 'visible'),
+      wallpaper === 'loading' ? 6000 : 1200);
+    return () => window.clearTimeout(timeout);
+  }, [wallpaper]);
+
   const markReady = useCallback(() => setReady(true), []);
   const markSettled = useCallback(() => setSettled(true), []);
   const showBackground = useCallback(() => {
+    setFailed(true);
     setReady(false);
     setSettled(false);
     setLive(false);
   }, []);
+
+  useEffect(() => {
+    if (!failed && (wallpaper === 'visible' || wallpaper === 'failed' || activeDestination || reducedMotion)) {
+      setLive(true);
+    }
+  }, [wallpaper, activeDestination, reducedMotion, failed]);
 
   const handleZoomSettled = useCallback((destination: DeskDestination | null) => {
     if (destination === null) {
@@ -105,20 +133,25 @@ export default function Workstation({
     updateMotion();
     updateScreen();
     updateOverlay();
-    const frame = requestAnimationFrame(() => setLive(Boolean(window.WebGL2RenderingContext)));
+    // Download models during the fade, leaving module evaluation and WebGL for afterwards.
+    if (window.WebGL2RenderingContext) {
+      for (const path of [portfolio.desk.model, 'models/night.glb']) {
+        preload(assetUrl(path), { as: 'fetch', crossOrigin: 'anonymous' });
+      }
+    } else showBackground();
     motion.addEventListener('change', updateMotion);
     touchTargets.addEventListener('change', updateScreen);
     smallViewport.addEventListener('change', updateOverlay);
     return () => {
-      cancelAnimationFrame(frame);
       motion.removeEventListener('change', updateMotion);
       touchTargets.removeEventListener('change', updateScreen);
       smallViewport.removeEventListener('change', updateOverlay);
     };
-  }, []);
+  }, [showBackground]);
 
   useEffect(() => {
     if (page.kind !== 'home') {
+      setEntered(true);
       setRenderedPage(page);
       setRenderedDestination(page.kind);
       setFocus(null);
@@ -175,7 +208,9 @@ export default function Workstation({
     <div className="workstation">
       <div
         className="desk-frame"
+        data-failed={failed || undefined}
         data-ready={ready || undefined}
+        data-settled={settled || undefined}
         style={
           {
             '--desk-aspect': desktop.aspect,
@@ -195,7 +230,9 @@ export default function Workstation({
                   activeDestination={activeDestination}
                   renderedDestination={renderedDestination}
                   projected={projected}
+                  entered={entered}
                   reducedMotion={reducedMotion}
+                  lockScreen={lockScreen}
                   phoneScreen={phoneScreen}
                   deviceScreen={deviceScreen}
                   handheldControls={handheldControls}
@@ -207,6 +244,41 @@ export default function Workstation({
               </Suspense>
             </SceneBoundary>
           </div>
+        )}
+        <div ref={lockScreen} className="desk-intro" inert={activeDestination !== null}>
+          {wallpaper !== 'idle' && wallpaper !== 'failed' && (
+            <img
+              className="desk-wallpaper"
+              src={assetUrl('models/dusk.svg')}
+              alt=""
+              data-visible={wallpaper !== 'loading' || undefined}
+              onLoad={() => setWallpaper('fading')}
+              onAnimationEnd={() => setWallpaper('visible')}
+              onError={() => setWallpaper('failed')}
+            />
+          )}
+          <h1 id="home-title">{portfolio.name}</h1>
+          <div className="intro-details">
+            <p>{portfolio.role} &middot; {portfolio.location}</p>
+            <p className="intro-text">{portfolio.intro}</p>
+          </div>
+        </div>
+        {ready && !settled && activeDestination === null && (
+          <button
+            type="button"
+            className="desk-enter"
+            aria-label="Explore the desk"
+            disabled={entered}
+            onClick={() => setEntered(true)}
+          >
+            <svg className="desk-enter-prompt" viewBox="0 0 64 72" aria-hidden="true"
+              fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <circle className="desk-enter-pulse" cx="26" cy="21" r="13" />
+              <circle cx="26" cy="21" r="8" opacity=".55" />
+              <path className="desk-enter-hand" fill="#141532"
+                d="M22 41V22a4 4 0 0 1 8 0v13a4 4 0 0 1 8 0v3a4 4 0 0 1 8 0v3a4 4 0 0 1 8 0v8c0 10-6 16-16 16h-2c-8 0-12-4-16-9l-9-12c-3-4 2-9 6-6l5 5Z" />
+            </svg>
+          </button>
         )}
         <div className="desk-hotspots" inert={!settled || activeDestination !== null}>
           <button className="desk-hotspot" style={hotspotStyle('lamp')} aria-label="Desk lamp"
@@ -239,7 +311,7 @@ export default function Workstation({
             </a>
           ))}
         </div>
-        <div ref={phoneScreen} className="desk-phone" inert={!ready || activeDestination !== null} data-compact={compactScreen || undefined}>
+        <div ref={phoneScreen} className="desk-phone" inert={!settled || activeDestination !== null} data-compact={compactScreen || undefined}>
           <div className="desk-phone-contacts" inert={compactScreen}>
             <h2>{portfolio.contact.label}</h2>
             <Socials />
