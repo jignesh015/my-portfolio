@@ -175,10 +175,27 @@ export default function Workstation({
   }, []);
 
   useEffect(() => {
-    if (!failed && (wallpaper === 'visible' || wallpaper === 'failed' || activeDestination || reducedMotion)) {
+    if (failed || live) return;
+    if (wallpaper === 'failed' || activeDestination || reducedMotion) {
       setLive(true);
+      return;
     }
-  }, [wallpaper, activeDestination, reducedMotion, failed]);
+    if (wallpaper !== 'visible' || !wallpaperRef.current) return;
+
+    // The final parallax frame starts the ::after fade. Let it paint before
+    // mounting WebGL, even when the scene module and models are already cached.
+    let cancelled = false;
+    let frame = requestAnimationFrame(async () => {
+      const fades = wallpaperRef.current?.getAnimations({ subtree: true })
+        .filter(animation => 'transitionProperty' in animation && animation.transitionProperty === 'opacity') ?? [];
+      await Promise.allSettled(fades.map(fade => fade.finished));
+      if (!cancelled) frame = requestAnimationFrame(() => setLive(true));
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [wallpaper, activeDestination, reducedMotion, failed, live]);
 
   const handleZoomSettled = useCallback((destination: DeskDestination | null) => {
     if (destination === null) {
@@ -302,6 +319,7 @@ export default function Workstation({
                   renderedDestination={renderedDestination}
                   projected={projected}
                   entered={entered}
+                  entranceSettled={settled}
                   reducedMotion={reducedMotion}
                   lockScreen={lockScreen}
                   phoneScreen={phoneScreen}
@@ -334,7 +352,7 @@ export default function Workstation({
             <p className="intro-text">{portfolio.intro}</p>
           </div>
         </div>
-        {live && !settled && activeDestination === null && (
+        {!failed && (live || wallpaper === 'visible') && !settled && activeDestination === null && (
           <button
             type="button"
             className="desk-enter"
@@ -396,7 +414,9 @@ export default function Workstation({
             </div>
           )}
         </div>
-        <div ref={phoneScreen} className="desk-phone" inert={!settled || activeDestination !== null} data-compact={compactScreen || undefined}>
+        <div ref={phoneScreen} className="desk-phone" inert={!settled || activeDestination !== null}
+          data-preparing={wallpaper === 'visible' && !entered && !failed || undefined}
+          data-compact={compactScreen || undefined}>
           <div className="desk-phone-contacts" inert={compactScreen}>
             <h2>{portfolio.contact.label}</h2>
             <Socials onHighlight={setPhoneLabel} />

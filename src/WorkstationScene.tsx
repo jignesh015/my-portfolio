@@ -43,6 +43,7 @@ const cameraPosition = new Vector3().fromArray(desktop.position);
 const cameraPoint = new Vector3().fromArray(desktop.target);
 const worldUp = new Vector3(0, 1, 0);
 const entranceDuration = 1.5;
+const wallpaperFadeDuration = .6;
 const zoomDuration = 0.85;
 const targetGroups: Record<DeskDestination, string> = {
   work: 'Laptop',
@@ -75,6 +76,7 @@ type Props = {
   renderedDestination: DeskDestination | null;
   projected: boolean;
   entered: boolean;
+  entranceSettled: boolean;
   reducedMotion: boolean;
   lockScreen: RefObject<HTMLDivElement | null>;
   phoneScreen: RefObject<HTMLDivElement | null>;
@@ -87,15 +89,23 @@ type Props = {
   onFailure: () => void;
 };
 
+function measureScreen(el: HTMLDivElement | null) {
+  if (!el) return null;
+  const width = el.offsetWidth;
+  const height = el.offsetHeight;
+  return width && height ? { el, width, height } : null;
+}
+
+type ScreenSize = NonNullable<ReturnType<typeof measureScreen>>;
+
 function projectPlaneToElement(
-  el: HTMLDivElement,
+  screen: ScreenSize,
   corners: CornerTriple,
   camera: PerspectiveCamera,
   width: number,
   height: number,
   projected: [Vector4, Vector4, Vector4],
 ) {
-  if (!el.offsetWidth || !el.offsetHeight) return;
   for (let i = 0; i < 3; i++) {
     const corner = corners[i];
     const point = projected[i];
@@ -106,8 +116,9 @@ function projectPlaneToElement(
   const [origin, right, bottom] = projected;
   if (origin.w <= 0.0001) return;
   // Keep the homogeneous w component so the HTML follows the glass in perspective.
-  right.sub(origin).divideScalar(el.offsetWidth * origin.w);
-  bottom.sub(origin).divideScalar(el.offsetHeight * origin.w);
+  const { el } = screen;
+  right.sub(origin).divideScalar(screen.width * origin.w);
+  bottom.sub(origin).divideScalar(screen.height * origin.w);
   el.style.transform = `matrix3d(${right.x},${right.y},0,${right.w},${bottom.x},${bottom.y},0,${bottom.w},0,0,1,0,${origin.x / origin.w},${origin.y / origin.w},0,1)`;
 }
 
@@ -135,6 +146,7 @@ function Desk({
   renderedDestination,
   projected,
   entered,
+  entranceSettled,
   reducedMotion,
   lockScreen,
   phoneScreen,
@@ -172,11 +184,13 @@ function Desk({
   }, [launch, lampOn, threeScene, invalidate, entered]);
   const framing = size.width < 840 ? compact : desktop;
 
+  const compiled = useRef(false);
   const started = useRef(false);
   const settled = useRef(false);
   const elapsed = useRef(activeDestination !== null ? entranceDuration : 0);
-  const phonePose = useRef('');
+  const projectionKey = useRef('');
   const readyFrame = useRef(0);
+  const wallpaperStart = useRef<number | null>(null);
   const outlineTarget = useRef<DeskDestination | null>(null);
   const outlineOpacity = useRef(0);
 
@@ -532,6 +546,24 @@ function Desk({
     basisMat: new Matrix4(),
   }), []);
 
+  // Only the viewport and mounted device change these border boxes. Read all
+  // of them together, before the frame loop writes any projected transforms.
+  const screens = useRef<Record<'intro' | 'phone' | 'device' | 'controls', ScreenSize | null>>({
+    intro: null, phone: null, device: null, controls: null,
+  });
+  useLayoutEffect(() => {
+    const intro = measureScreen(lockScreen.current);
+    screens.current = {
+      intro,
+      phone: measureScreen(phoneScreen.current),
+      device: projected ? measureScreen(deviceScreen.current) : null,
+      controls: projected ? measureScreen(handheldControls.current) : null,
+    };
+    intro?.el.style.setProperty('--display-aspect', String(lock.displayAspect));
+    projectionKey.current = '';
+    invalidate();
+  }, [lock, projected, renderedDestination, lockScreen, phoneScreen, deviceScreen, handheldControls, invalidate]);
+
   useEffect(() => {
     const innerPageGeo = new BoxGeometry(0.14, 0.0024, 0.198);
     const innerPage = new Mesh(innerPageGeo, sceneNodes.notebookPages.material);
@@ -735,6 +767,43 @@ function Desk({
     };
   }, [gl, threeScene, invalidate]);
 
+  // Compile after the environment and lights are installed. Keep the loading
+  // prompt active until the prepared scene has also rendered its opening pose.
+  useEffect(() => {
+    let cancelled = false;
+    gl.compileAsync(threeScene, camera).then(() => {
+      if (cancelled) return;
+      compiled.current = true;
+      invalidate();
+    }).catch(() => {
+      if (!cancelled) onFailure();
+    });
+    return () => {
+      cancelled = true;
+      compiled.current = false;
+    };
+  }, [gl, threeScene, camera, invalidate, onFailure]);
+
+  useEffect(() => {
+    if (!entranceSettled) return;
+    const screen = night.handheldScreen;
+    let cancelled = false;
+    const texture = new TextureLoader().load(assetUrl('images/handheld.svg'), image => {
+      if (cancelled) return;
+      image.colorSpace = SRGBColorSpace;
+      image.flipY = false;
+      screen.wallpaper.value = image;
+      invalidate();
+    });
+    return () => {
+      cancelled = true;
+      screen.wallpaper.value = null;
+      screen.reveal.value = 0;
+      wallpaperStart.current = null;
+      texture.dispose();
+    };
+  }, [entranceSettled, night, invalidate]);
+
   useEffect(() => {
     const onContextLost = (event: Event) => {
       event.preventDefault();
@@ -748,9 +817,15 @@ function Desk({
   }, [gl, onFailure]);
 
   useFrame((_, delta) => {
-    if (!(camera instanceof PerspectiveCamera) || !size.width || !size.height) return;
+    if (!compiled.current || !(camera instanceof PerspectiveCamera) || !size.width || !size.height) return;
 
     const now = performance.now() / 1000;
+    const screen = night.handheldScreen;
+    if (screen.wallpaper.value && screen.reveal.value < 1) {
+      wallpaperStart.current ??= now;
+      screen.reveal.value = reducedMotion ? 1 : MathUtils.smoothstep(now - wallpaperStart.current, 0, wallpaperFadeDuration);
+    }
+    const fadingWallpaper = screen.wallpaper.value !== null && screen.reveal.value < 1;
     const duration = reducedMotion ? .25 : busDuration;
     if (lastLaunch.current !== launch) {
       lastLaunch.current = launch;
@@ -781,6 +856,16 @@ function Desk({
     scratch.restRight.crossVectors(worldUp, scratch.restNormal).normalize();
     scratch.restUp.crossVectors(scratch.restNormal, scratch.restRight).normalize();
     basisToQuaternion(scratch.restRight, scratch.restUp, scratch.restNormal, scratch.restQuat, scratch.basisMat);
+
+    if (!started.current) {
+      // Warm first-use GPU resources in the real framebuffer while it is hidden.
+      // The opening pose below replaces this view before the browser can paint.
+      camera.position.copy(scratch.restPos);
+      camera.quaternion.copy(scratch.restQuat);
+      camera.fov = restFov;
+      camera.updateProjectionMatrix();
+      gl.render(threeScene, camera);
+    }
 
     const activeZoom = zoomTarget.current;
     if (reducedMotion) zoomT.current = 1;
@@ -850,25 +935,28 @@ function Desk({
       screenOpacity = reducedMotion ? 0 : 1 - MathUtils.smoothstep(zoomEased, 0, 0.42);
     }
 
-    const phoneEl = phoneScreen.current;
-    // Avoid layout reads and DOM writes during idle vapor frames.
+    const { intro, phone, device, controls } = screens.current;
+    // Avoid DOM writes during idle vapor frames.
     const frameKey = progress === 1 && zoomT.current === 1 ? size.width + 'x' + size.height + activeZoom : '';
-    if (phoneEl && (!frameKey || frameKey !== phonePose.current)) {
-      phonePose.current = frameKey;
-      const intro = lockScreen.current;
+    if (!frameKey || frameKey !== projectionKey.current) {
+      projectionKey.current = frameKey;
       if (intro) {
         projectPlaneToElement(intro, lock.corners, camera, size.width, size.height, scratch.screenProjected);
-        intro.style.setProperty('--display-aspect', String(lock.displayAspect));
         // Let the name fill the newly revealed width on portrait screens.
-        const titleScale = MathUtils.lerp(1, Math.max(1, 1 / aspect), progress);
-        intro.style.setProperty('--title-scale', String(titleScale));
-        intro.style.setProperty('--details', String(1 - MathUtils.smoothstep(progress, .12, .65)));
+        const style = intro.el.style;
+        const titleScale = String(MathUtils.lerp(1, Math.max(1, 1 / aspect), progress));
+        const details = String(1 - MathUtils.smoothstep(progress, .12, .65));
+        if (style.getPropertyValue('--title-scale') !== titleScale) style.setProperty('--title-scale', titleScale);
+        if (style.getPropertyValue('--details') !== details) style.setProperty('--details', details);
       }
-      projectPlaneToElement(phoneEl, sceneNodes.screenCorners, camera, size.width, size.height, scratch.phoneProjected);
+      // Let the browser rasterize the phone behind the opaque laptop wallpaper
+      // before moving its layer offscreen for the first part of the zoom.
+      if (phone && (entered || !phone.el.hasAttribute('data-preparing'))) {
+        projectPlaneToElement(phone, sceneNodes.screenCorners, camera, size.width, size.height, scratch.phoneProjected);
+      }
     }
 
-    const screenEl = deviceScreen.current;
-    if (projected && renderedDestination !== null && screenEl) {
+    if (projected && renderedDestination !== null && device) {
       let corners: CornerTriple;
       if (renderedDestination === 'games') corners = sceneNodes.handheldScreenCorners;
       else if (renderedDestination === 'work') corners = sceneNodes.laptopScreenCorners;
@@ -878,15 +966,14 @@ function Desk({
         }
         corners = scratch.notebookWorldCorners;
       }
-      projectPlaneToElement(screenEl, corners, camera, size.width, size.height, scratch.screenProjected);
-      screenEl.style.opacity = String(screenOpacity);
-      screenEl.style.pointerEvents = screenOpacity > 0.5 ? 'auto' : 'none';
+      projectPlaneToElement(device, corners, camera, size.width, size.height, scratch.screenProjected);
+      device.el.style.opacity = String(screenOpacity);
+      device.el.style.pointerEvents = screenOpacity > 0.5 ? 'auto' : 'none';
 
-      const controlsEl = handheldControls.current;
-      if (renderedDestination === 'games' && controlsEl) {
-        projectPlaneToElement(controlsEl, sceneNodes.handheldFaceCorners, camera, size.width, size.height, scratch.controlsProjected);
-        controlsEl.style.opacity = String(screenOpacity);
-        controlsEl.inert = screenOpacity < .5 || activeDestination !== 'games';
+      if (renderedDestination === 'games' && controls) {
+        projectPlaneToElement(controls, sceneNodes.handheldFaceCorners, camera, size.width, size.height, scratch.controlsProjected);
+        controls.el.style.opacity = String(screenOpacity);
+        controls.el.inert = screenOpacity < .5 || activeDestination !== 'games';
       }
     }
 
@@ -976,7 +1063,7 @@ function Desk({
       zoomNotified.current = true;
       onZoomSettled(activeZoom);
     }
-    if (running || (entered && progress < 1) || !zoomSettledNow || Math.abs(outlineOpacity.current - wantOutline) > 0.002) {
+    if (running || fadingWallpaper || (entered && progress < 1) || !zoomSettledNow || Math.abs(outlineOpacity.current - wantOutline) > 0.002) {
       if (ambientTimer.current !== null) {
         window.clearTimeout(ambientTimer.current);
         ambientTimer.current = null;

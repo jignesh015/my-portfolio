@@ -1,8 +1,7 @@
 import {
-  TextureLoader, MathUtils, AdditiveBlending, CanvasTexture, Color, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
-  NoBlending, RepeatWrapping, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3,
+  MathUtils, AdditiveBlending, type BufferGeometry, CanvasTexture, Color, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
+  NoBlending, RepeatWrapping, PlaneGeometry, Quaternion, ShaderMaterial, SRGBColorSpace, Vector3,
 } from 'three';
-import { assetUrl } from './assetUrl';
 
 const upright = Math.PI / 2;
 
@@ -38,6 +37,7 @@ export function arrangeDesk(scene: Object3D, props: Object3D) {
   node('Lamp_Baked_Beam').visible = false;
   node('Coffee_Mug').rotation.y = Math.PI;
   const handheld = node('Handheld');
+  const handheldDisplay = node('Handheld_Display') as Mesh<BufferGeometry, ShaderMaterial>;
   handheld.scale.setScalar(.68);
   handheld.rotation.x = 1.354;
   handheld.position.set(-.4, .064, .14);
@@ -66,11 +66,32 @@ export function arrangeDesk(scene: Object3D, props: Object3D) {
     node('Laptop_Lid').add(screen);
     display.visible = false;
     node('Laptop_DisplayOverlay').visible = false;
-    const wallpaper = new TextureLoader().load(assetUrl('images/handheld.svg'));
-    wallpaper.colorSpace = SRGBColorSpace;
-    wallpaper.flipY = false;
-    const handheldDisplay = node('Handheld_Display') as Mesh;
-    handheldDisplay.material = new MeshBasicMaterial({ map: wallpaper, toneMapped: false });
+    // Keep the same shader from the first render through the late wallpaper reveal.
+    handheldDisplay.material = new ShaderMaterial({
+      toneMapped: false,
+      uniforms: {
+        backgroundColor: { value: new Color('#230b1c') },
+        wallpaper: { value: null },
+        reveal: { value: 0 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        uniform vec3 backgroundColor;
+        uniform sampler2D wallpaper;
+        uniform float reveal;
+        void main() {
+          gl_FragColor = vec4(mix(backgroundColor, texture2D(wallpaper, vUv).rgb, reveal), 1.0);
+          #include <colorspace_fragment>
+        }
+      `,
+    });
 
     const halo = document.createElement('canvas');
     halo.width = halo.height = 128;
@@ -147,6 +168,7 @@ export function arrangeDesk(scene: Object3D, props: Object3D) {
   const bulb = (node('Lamp_Diffuser') as Mesh).material as MeshStandardMaterial;
   return {
     camper, bulb, glow: node('LampGlow'),
+    handheldScreen: handheldDisplay.material.uniforms,
     busContact: wood.userData.busContact.value as Vector3,
     closed: book.quaternion.clone(),
     opened: new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), upright),

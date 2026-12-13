@@ -88,6 +88,14 @@ html:has(.home-main) { overflow: clip; overscroll-behavior: none; }
 .desk-webgl, .desk-phone { opacity: 0; transition: opacity .32s ease-out; }
 .desk-webgl { pointer-events: none; }
 .desk-frame[data-ready] :is(.desk-webgl, .desk-phone) { opacity: 1; }
+/* Rasterize under the opaque wallpaper at roughly the phone's desk scale. */
+.desk-phone[data-preparing] { opacity: 1; transform: scale(.55); }
+/* Reuse the projected layers as the camera pulls back, especially at high DPR. */
+@media (prefers-reduced-motion: no-preference) {
+  .desk-frame:not([data-settled], [data-failed]) :is(.desk-intro, .desk-intro h1, .desk-phone, .desk-flock) {
+    will-change: transform;
+  }
+}
 .desk-enter {
   position: absolute; inset: 0; width: 100%; height: 100%; padding: 0;
   border: 0; background: transparent; color: #fff9ef; touch-action: manipulation;
@@ -197,11 +205,11 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
 .desk-hotspot:is(:hover, :focus-visible) span { opacity: 1; }
 .desk-hotspot:focus-visible span { color: var(--amber); }
 @media (prefers-reduced-motion: no-preference) {
-  .desk-callout {
+  .desk-frame[data-settled] .desk-callout {
     transition: opacity .15s ease;
     animation: desk-callout-wobble .48s steps(1, end) infinite;
   }
-  .desk-callout::before { animation: desk-arrow-redraw .48s steps(1, end) infinite; }
+  .desk-frame[data-settled] .desk-callout::before { animation: desk-arrow-redraw .48s steps(1, end) infinite; }
 }
 @keyframes desk-callout-wobble {
   0%, 100% { translate: 0 0; rotate: 0deg; }
