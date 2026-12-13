@@ -202,8 +202,8 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
 .phone-callout { position: absolute; left: 81.7%; top: 45%; }
 .phone-callout .desk-callout { opacity: 1; }
 .desk-hotspot:focus-visible { outline: none; }
-.desk-hotspot:is(:hover, :focus-visible) span { opacity: 1; }
-.desk-hotspot:focus-visible span { color: var(--amber); }
+.desk-hotspot:hover span, .desk-hotspot:focus-visible:not([data-restored-focus]) span { opacity: 1; }
+.desk-hotspot:focus-visible:not([data-restored-focus]) span { color: var(--amber); }
 @media (prefers-reduced-motion: no-preference) {
   .desk-frame[data-settled] .desk-callout {
     transition: opacity .15s ease;

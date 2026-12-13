@@ -75,6 +75,8 @@ export default function Workstation({
   const handheldControls = useRef<HTMLDivElement>(null);
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
+  const restoringTriggerRef = useRef(false);
+  const [restoredTrigger, setRestoredTrigger] = useState<string | null>(null);
   const prevActiveRef = useRef<DeskDestination | null>(activeDestination);
 
   const [lampOn, setLampOn] = useState(true);
@@ -256,7 +258,12 @@ export default function Workstation({
       const trigger = lastTriggerRef.current;
       lastTriggerRef.current = null;
       if (trigger?.isConnected) {
-        requestAnimationFrame(() => trigger.focus({ preventScroll: true }));
+        requestAnimationFrame(() => {
+          restoringTriggerRef.current = true;
+          setRestoredTrigger(trigger.dataset.destination ?? null);
+          trigger.focus({ preventScroll: true });
+          restoringTriggerRef.current = false;
+        });
       }
     }
   }, [activeDestination, projected, reducedMotion]);
@@ -279,17 +286,24 @@ export default function Workstation({
       if (event.defaultPrevented || (event.key !== 'Escape' && event.key !== ' ')) return;
       if (event.key === ' ') {
         const target = event.target;
-        if (target instanceof HTMLElement && target !== backButtonRef.current &&
-            target.closest('button, a, input, textarea, select, [contenteditable="true"], [role="button"], [role="slider"]')) return;
-        if (event.repeat) return;
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+            (target instanceof HTMLElement && (target.isContentEditable ||
+              target.closest('input, textarea, select, [role="textbox"]')))) return;
       }
       const popover = document.getElementById(contactPopoverId);
       if (popover?.matches(':popover-open')) return;
       event.preventDefault();
+      if (event.repeat) return;
       onBackToDesk();
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    const onSpace = (event: KeyboardEvent) => { if (event.key === ' ') onKeyDown(event); };
+    const onEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onKeyDown(event); };
+    window.addEventListener('keydown', onSpace, true);
+    window.addEventListener('keydown', onEscape);
+    return () => {
+      window.removeEventListener('keydown', onSpace, true);
+      window.removeEventListener('keydown', onEscape);
+    };
   }, [activeDestination, onBackToDesk]);
 
   return (
@@ -390,6 +404,8 @@ export default function Workstation({
             <a
               key={id}
               className="desk-hotspot"
+              data-destination={id}
+              data-restored-focus={restoredTrigger === id || undefined}
               style={hotspotStyle(id)}
               href={portfolioUrl(id)}
               onClick={event => {
@@ -398,9 +414,15 @@ export default function Workstation({
                 lastTriggerRef.current = event.currentTarget;
                 onNavigate(id);
               }}
-              onFocus={() => setFocus(id)}
-              onBlur={() => setFocus(null)}
+              onFocus={() => {
+                if (!restoringTriggerRef.current) {
+                  setRestoredTrigger(null);
+                  setFocus(id);
+                }
+              }}
+              onBlur={() => { setRestoredTrigger(null); setFocus(null); }}
               onPointerEnter={event => {
+                // Hover doesn't move keyboard focus. Keep the restored callout hidden until blur.
                 if (event.pointerType !== 'touch') setFocus(id);
               }}
               onPointerLeave={() => setFocus(null)}
