@@ -180,7 +180,21 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
 .desk-hotspot:is(:hover, :focus-visible) span { opacity: 1; }
 .desk-hotspot:focus-visible span { color: var(--amber); }
 @media (prefers-reduced-motion: no-preference) {
-  .desk-callout { transition: opacity .15s ease; }
+  .desk-callout {
+    transition: opacity .15s ease;
+    animation: desk-callout-wobble .48s steps(1, end) infinite;
+  }
+  .desk-callout::before { animation: desk-arrow-redraw .48s steps(1, end) infinite; }
+}
+@keyframes desk-callout-wobble {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  33% { translate: .5px -.5px; rotate: .25deg; }
+  66% { translate: -.5px .5px; rotate: -.25deg; }
+}
+@keyframes desk-arrow-redraw {
+  0%, 100% { background-image: url('./desk-arrow.svg'); }
+  33% { background-image: url('./desk-arrow-frame-2.svg'); }
+  66% { background-image: url('./desk-arrow-frame-3.svg'); }
 }
 .desk-home[data-zoomed] .desk-intro { visibility: hidden; }
 .desk-home:not([data-zoomed]):has(.desk-frame[data-failed]) .desk-destinations {

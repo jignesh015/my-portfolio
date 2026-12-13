@@ -555,6 +555,7 @@ function Desk({
         uTexel: { value: new Vector2(1, 1) },
         uOpacity: { value: 0 },
         uScale: { value: 1 },
+        uFrame: { value: 0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -568,6 +569,7 @@ function Desk({
         uniform vec2 uTexel;
         uniform float uOpacity;
         uniform float uScale;
+        uniform float uFrame;
         varying vec2 vUv;
 
         float ringMax(float radius, int steps) {
@@ -598,21 +600,17 @@ function Desk({
           float center = texture2D(uMask, vUv).r;
           if (center > 0.5) discard;
 
+          vec2 pixel = vUv / uTexel;
+          vec2 wobble = vec2(
+            sin(pixel.y * 0.045 + uFrame * 2.1),
+            sin(pixel.x * 0.052 + uFrame * 2.7)
+          ) * 0.65 * uScale * uTexel;
+          float inkCenter = texture2D(uMask, vUv + wobble).r;
           float r1 = ringMax(1.0 * uScale, 8);
-          float r2 = ringMax(2.2 * uScale, 16);
-          float g1 = ringAvg(4.5 * uScale, 16);
-          float g2 = ringAvg(8.5 * uScale, 16);
-          float g3 = ringAvg(13.0 * uScale, 16);
-
-          float rim = max(r1, r2 * 0.72);
-          float halo = g1 * 0.60 + g2 * 0.42 + g3 * 0.24;
-          float alpha = clamp(max(rim * 0.92, halo * 0.85), 0.0, 1.0) * uOpacity;
+          float rim = max(r1, ringMax((1.8 + 0.22 * sin(uFrame * 2.1 + pixel.x * 0.04 + pixel.y * 0.035)) * uScale, 16) * 0.9);
+          float alpha = clamp(max(rim - inkCenter, 0.0), 0.0, 1.0) * uOpacity;
           if (alpha <= 0.002) discard;
-
-          vec3 innerCol = vec3(1.0, 0.91, 0.70);
-          vec3 outerCol = vec3(0.94, 0.66, 0.31);
-          vec3 col = mix(outerCol, innerCol, clamp(rim, 0.0, 1.0));
-          gl_FragColor = vec4(col, alpha);
+          gl_FragColor = vec4(vec3(1.0), alpha);
         }
       `,
     });
@@ -944,6 +942,7 @@ function Desk({
       quadMat.uniforms.uTexel.value.set(1 / bufW, 1 / bufH);
       quadMat.uniforms.uOpacity.value = outlineOpacity.current;
       quadMat.uniforms.uScale.value = gl.getPixelRatio();
+      quadMat.uniforms.uFrame.value = reducedMotion ? 0 : Math.floor(ambientTime.current / 0.16) % 3;
       gl.setRenderTarget(null);
       gl.autoClear = false;
       gl.render(overlayScene, overlayCamera);
