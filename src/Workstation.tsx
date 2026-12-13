@@ -1,5 +1,6 @@
 import type { Feedback } from './handheld';
-import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Component, Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Flock } from './Flock';
 import { preload } from 'react-dom';
 import { assetUrl } from './assetUrl';
 import portfolio from './content/portfolio.json';
@@ -85,6 +86,8 @@ export default function Workstation({
   const [live, setLive] = useState(false);
   const [ready, setReady] = useState(false);
   const [entered, setEntered] = useState(activeDestination !== null);
+  const [flying, setFlying] = useState(false);
+  const finishFlight = useCallback(() => setFlying(false), []);
   const [settled, setSettled] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [compactScreen, setCompactScreen] = useState(false);
@@ -94,6 +97,17 @@ export default function Workstation({
   const [renderedPage, setRenderedPage] = useState<Page>(page);
 
   const projected = live && ready && !useOverlay;
+
+  useEffect(() => {
+    if (!flying) return;
+    if (reducedMotion || activeDestination !== null) {
+      setFlying(false);
+      setEntered(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setEntered(true), 1000);
+    return () => window.clearTimeout(timer);
+  }, [flying, reducedMotion, activeDestination]);
 
   useEffect(() => {
     const load = () => setWallpaper('loading');
@@ -307,7 +321,10 @@ export default function Workstation({
           {wallpaper !== 'idle' && wallpaper !== 'failed' && (
             <div ref={wallpaperRef} className="desk-wallpaper" data-phase={wallpaper}>
               {wallpaperLayers.map(({ id }) => (
-                <img key={id} className={`desk-${id}`} src={assetUrl(`models/dusk.svg#${id}`)} alt="" />
+                <Fragment key={id}>
+                  {id === 'mid-trees' && flying && <Flock onFinish={finishFlight} />}
+                  <img className={`desk-${id}`} src={assetUrl(`models/dusk.svg#${id}`)} alt="" />
+                </Fragment>
               ))}
             </div>
           )}
@@ -317,21 +334,30 @@ export default function Workstation({
             <p className="intro-text">{portfolio.intro}</p>
           </div>
         </div>
-        {ready && !settled && activeDestination === null && (
+        {live && !settled && activeDestination === null && (
           <button
             type="button"
             className="desk-enter"
-            aria-label="Explore the desk"
-            disabled={entered}
-            onClick={() => setEntered(true)}
+            aria-label={ready ? 'Explore the desk' : 'Loading the desk'}
+            aria-busy={!ready}
+            disabled={!ready || flying || entered}
+            onClick={() => {
+              if (reducedMotion || wallpaper !== 'visible') setEntered(true);
+              else setFlying(true);
+            }}
           >
-            <svg className="desk-enter-prompt" viewBox="0 0 64 72" aria-hidden="true"
-              fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <circle className="desk-enter-pulse" cx="26" cy="21" r="13" />
-              <circle cx="26" cy="21" r="8" opacity=".55" />
-              <path className="desk-enter-hand" fill="#141532"
-                d="M22 41V22a4 4 0 0 1 8 0v13a4 4 0 0 1 8 0v3a4 4 0 0 1 8 0v3a4 4 0 0 1 8 0v8c0 10-6 16-16 16h-2c-8 0-12-4-16-9l-9-12c-3-4 2-9 6-6l5 5Z" />
-            </svg>
+            <span className="desk-enter-prompt" aria-hidden="true">
+              <span className="desk-enter-loader" />
+              <svg viewBox="0 0 64 72" fill="none" stroke="currentColor" strokeWidth="2.2"
+                strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="26" cy="21" r="8" opacity=".55" />
+                <g className="desk-enter-action">
+                  <circle className="desk-enter-pulse" cx="26" cy="21" r="13" />
+                  <path className="desk-enter-hand" fill="#141532"
+                    d="M22 41V22a4 4 0 0 1 8 0v13a4 4 0 0 1 8 0v3a4 4 0 0 1 8 0v3a4 4 0 0 1 8 0v8c0 10-6 16-16 16h-2c-8 0-12-4-16-9l-9-12c-3-4 2-9 6-6l5 5Z" />
+                </g>
+              </svg>
+            </span>
           </button>
         )}
         <div className="desk-hotspots" inert={!settled || activeDestination !== null}>
