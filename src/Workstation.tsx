@@ -362,7 +362,7 @@ export default function Workstation({
           )}
           <h1 id="home-title">{portfolio.name}</h1>
           <div className="intro-details">
-            <p>{portfolio.role} &middot; {portfolio.location}</p>
+            <p>Senior Unity Developer &middot; Game Dev &middot; XR &middot; C#</p>
             <p className="intro-text">{portfolio.intro}</p>
           </div>
         </div>
