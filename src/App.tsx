@@ -10,6 +10,7 @@ import {
   isPlainClick,
   portfolioUrl,
   type Page,
+  type GameFilter,
 } from './portfolioRoutes';
 import Socials from './Socials';
 import Workstation, { ContactButton, contactPopoverId } from './Workstation';
@@ -19,16 +20,19 @@ export default function App({ page: initialPage }: { page: Page }) {
   const contactPanel = useRef<HTMLElement>(null);
   const isZoomed = page.kind !== 'home';
 
-  const navigatePath = useCallback((path: string) => {
-    setPage(getPage(path));
-    window.history.pushState(null, '', portfolioUrl(path));
+  const navigatePath = useCallback((path: string, filter?: GameFilter) => {
+    const next = getPage(path);
+    setPage(next.kind === 'games' && filter ? { ...next, filter } : next);
+    window.history.pushState({ filter }, '', portfolioUrl(path));
     document.title = getMeta(path).title;
   }, []);
 
   useEffect(() => {
     const onPopState = () => {
       const path = currentPath(location.pathname);
-      setPage(getPage(path));
+      const next = getPage(path);
+      if (next.kind === 'games' && next.gameId) next.filter = history.state?.filter ?? 'all';
+      setPage(next);
       document.title = getMeta(path).title;
     };
     window.addEventListener('popstate', onPopState);
@@ -56,7 +60,7 @@ export default function App({ page: initialPage }: { page: Page }) {
               onNavigate={navigatePath}
               onBackToDesk={() => navigatePath('')}
               onSelectCase={id => navigatePath(`work/${id}`)}
-              onSelectGame={id => navigatePath(`games/${id}`)}
+              onSelectGame={(id, filter) => navigatePath(`games/${id}`, filter)}
               onSelectFilter={filter => navigatePath(filterPath(filter))}
             />
           </div>

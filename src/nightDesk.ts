@@ -1,7 +1,8 @@
 import {
-  MathUtils, AdditiveBlending, CanvasTexture, Color, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
+  TextureLoader, MathUtils, AdditiveBlending, CanvasTexture, Color, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
   NoBlending, RepeatWrapping, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3,
 } from 'three';
+import { assetUrl } from './assetUrl';
 
 const upright = Math.PI / 2;
 
@@ -58,30 +59,18 @@ export function arrangeDesk(scene: Object3D, props: Object3D) {
     });
     book.add(spineLabel());
     const display = node('Laptop_Display') as Mesh;
-    const screen = new Mesh(new PlaneGeometry(.328, .174), new MeshBasicMaterial({ color: 0x101333, toneMapped: false }));
+    const screen = new Mesh(new PlaneGeometry(.328, .174), new MeshBasicMaterial({ color: 0x321027, toneMapped: false }));
     screen.name = 'Laptop_Wallpaper';
     screen.rotation.x = -upright;
     screen.position.set(0, .00632, -.108);
     node('Laptop_Lid').add(screen);
     display.visible = false;
     node('Laptop_DisplayOverlay').visible = false;
-    const games = document.createElement('canvas');
-    games.width = 384;
-    games.height = 88;
-    const lab = games.getContext('2d')!;
-    lab.font = 'bold 72px monospace';
-    lab.textAlign = 'center';
-    lab.fillStyle = '#fff4da';
-    lab.shadowColor = '#14081e';
-    lab.shadowBlur = 8;
-    lab.fillText('Games', 192, 69);
-    const gamesMap = new CanvasTexture(games);
-    gamesMap.colorSpace = SRGBColorSpace;
-    const caption = new Mesh(new PlaneGeometry(.12, .0275), new MeshBasicMaterial({ map: gamesMap, transparent: true, toneMapped: false }));
-    caption.name = 'GamesCaption';
-    caption.rotation.x = -upright;
-    caption.position.set(0, .025, -.042);
-    handheld.add(caption);
+    const wallpaper = new TextureLoader().load(assetUrl('images/handheld.svg'));
+    wallpaper.colorSpace = SRGBColorSpace;
+    wallpaper.flipY = false;
+    const handheldDisplay = node('Handheld_Display') as Mesh;
+    handheldDisplay.material = new MeshBasicMaterial({ map: wallpaper, toneMapped: false });
 
     const halo = document.createElement('canvas');
     halo.width = halo.height = 128;
@@ -157,7 +146,7 @@ export function arrangeDesk(scene: Object3D, props: Object3D) {
   const wood = (node('Walnut_Tabletop') as Mesh).material as MeshStandardMaterial;
   const bulb = (node('Lamp_Diffuser') as Mesh).material as MeshStandardMaterial;
   return {
-    camper, bulb, glow: node('LampGlow'), games: node('GamesCaption'),
+    camper, bulb, glow: node('LampGlow'),
     busContact: wood.userData.busContact.value as Vector3,
     closed: book.quaternion.clone(),
     opened: new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), upright),

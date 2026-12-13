@@ -748,7 +748,6 @@ function Desk({
     const button = busButton.current;
     if (button && button.disabled !== (elapsedBus < duration)) button.disabled = elapsedBus < duration;
     night.glow.visible = lampOn;
-    night.games.visible = renderedDestination !== 'games';
     night.bulb.emissiveIntensity = lampOn ? 5 : 0;
     const dt = Math.min(delta, .05);
     if (entered && zoomTarget.current === null) {

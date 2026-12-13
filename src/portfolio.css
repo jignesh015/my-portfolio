@@ -39,7 +39,7 @@ h1, h2, h3 { font-family: var(--paper); font-weight: 500; }
 
 html:has(.home-main) { overflow: clip; overscroll-behavior: none; }
 .desk-home { height: 100dvh; overflow: clip; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
-.desk-stage { position: relative; overflow: clip; isolation: isolate; background: radial-gradient(ellipse at 50% 70%, #33213e, #0a1026 80%); }
+.desk-stage { position: relative; overflow: clip; isolation: isolate; background: linear-gradient(to bottom, #ffd7bd 0%, #ff9c72 38%, #e83f35 65%, #321027 100%); }
 .desk-intro {
   position: absolute; inset: 0; transform-origin: 0 0; pointer-events: none;
   text-align: center; color: #fff9ef; text-shadow: 0 .06em .25em #08051c, 0 1px 4px #09041e;
@@ -58,10 +58,10 @@ html:has(.home-main) { overflow: clip; overscroll-behavior: none; }
   transform-origin: 50% 55%;
 }
 .desk-wallpaper[data-phase="revealing"] img { opacity: 0; }
-/* Keep the foreground navy while the forest layers are translucent. */
+/* Keep the foreground burgundy while the forest layers are translucent. */
 .desk-wallpaper::after {
   content: ''; position: absolute; inset: 0;
-  background: linear-gradient(transparent 50%, #0e1133cc calc(50% + 32cqh), #0e1133 calc(50% + 48cqh));
+  background: linear-gradient(transparent 50%, #321027cc calc(50% + 32cqh), #321027 calc(50% + 48cqh));
   opacity: .85;
   transition: opacity 1.6s ease-in-out;
 }
@@ -210,23 +210,25 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
 
 .desk-phone {
   z-index: -1; position: absolute; inset: 0 auto auto 0; width: 166px; height: 312px; transform-origin: 0 0;
-  border-radius: 16px; background: linear-gradient(154deg var(--in-oklab), #1b130f, #0f0b0a 74%);
-  box-shadow: inset 0 1px 0 #f4dec41c; color: var(--ink);
+  border-radius: 16px; background: #321027;
+  box-shadow: inset 0 1px 0 #ffd7bd20; color: #ffd7bd;
 }
 .desk-phone::before, .desk-phone::after {
   content: ''; position: absolute; left: 50%; transform: translateX(-50%);
   pointer-events: none; border-radius: 999px;
 }
 .desk-phone::before { top: 8px; width: 34px; height: 6px; background: #070504d9; box-shadow: inset 0 0 0 1px #f4dec414; }
-.desk-phone::after { bottom: 7px; width: 46px; height: 3px; background: #f1e4d045; }
-.desk-phone-contacts { display: grid; height: 100%; align-content: center; gap: 14px; padding: 24px 10px 18px; }
-.desk-phone h2 { font-size: 27px; text-align: center; }
-.desk-phone .socials { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.desk-phone .socials a { flex-direction: column; justify-content: center; gap: 4px; min-height: 80px; background: #eed5ba13; border: 1px solid #eed5ba29; border-radius: 10px; font-size: 14.5px; white-space: nowrap; }
-.desk-phone .socials a:hover, .desk-phone .socials a:focus-visible { color: var(--amber); background: #eed5ba26; }
-.desk-phone .social-icon { width: 28px; height: 28px; }
+.desk-phone::after { bottom: 7px; width: 46px; height: 3px; background: #ffe4d899; }
+.desk-phone-contacts { display: grid; height: 100%; align-content: center; gap: 18px; padding: 26px 12px 20px; }
+.desk-phone h2 { font: 500 22px/1.1 system-ui, sans-serif; letter-spacing: -.03em; text-align: left; }
+.desk-phone .socials { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.desk-phone .socials a { flex-direction: column; justify-content: center; gap: 6px; min-height: 78px; background: #ffb18f; color: #321027; border: 0; border-radius: 20px; font-size: 11px; font-weight: 600; white-space: nowrap; transition: background .2s, color .2s; }
+.desk-phone .socials a:nth-child(2), .desk-phone .socials a:nth-child(3) { background: #ff8968; }
+.desk-phone .socials a:hover, .desk-phone .socials a:focus-visible { color: #321027; background: #ffd7bd; }
+.desk-phone .socials a:focus-visible { outline: 2px solid #ffd7bd; outline-offset: 2px; }
+.desk-phone .social-icon { width: 25px; height: 25px; }
 .desk-phone[data-compact] .socials a > span:last-child { display: none; }
-.desk-phone[data-compact] .social-icon { width: 40px; height: 40px; }
+.desk-phone[data-compact] .social-icon { width: 32px; height: 32px; }
 .desk-phone-open { position: absolute; inset: 0; font-size: 0; border: 0; border-radius: inherit; background: transparent; }
 .desk-phone-open:hover { box-shadow: inset 0 0 0 2px var(--amber); }
 
@@ -290,7 +292,7 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
   width: 920px;
   height: 438px;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   padding: 16px 20px 14px;
   gap: 12px;
   border-radius: 6px;
@@ -299,27 +301,79 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
 .game-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
 .game-toolbar h1 { font-size: 26px; line-height: 1; }
 .game-filters { display: flex; gap: 10px; flex-wrap: wrap; }
-.game-filters a { min-height: 32px; display: inline-flex; align-items: center; border-bottom: 1.5px solid transparent; padding-inline: 5px; color: var(--muted); font-size: 13.5px; text-decoration: none; }
+.game-filters a { min-height: 32px; display: inline-flex; align-items: center; border: 1px solid transparent; border-radius: 20px; background: #fff1dc0c; padding-inline: 14px; color: var(--muted); font-size: 13.5px; text-decoration: none; }
 .game-filters a:hover { color: var(--ink); }
-.game-filters a[aria-current="true"] { color: var(--amber); border-bottom-color: var(--amber); }
-.featured-game { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; align-items: stretch; min-height: 0; }
-.game-media { position: relative; min-width: 0; min-height: 0; background: #0f0c11; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.game-filters a[aria-current="true"] { color: var(--amber); border-color: var(--amber); }
+.featured-game { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; align-items: stretch; min-height: 100%; }
+.game-media { display: block; position: relative; min-width: 0; aspect-ratio: 4/3; background: #0f0c11; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
 .game-media img, .game-media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .game-copy { display: flex; flex-direction: column; gap: 6px; justify-content: center; min-height: 0; }
 .detail-label { color: var(--amber); font-size: 12.5px; line-height: 1.4; }
-.game-copy h2 { font-size: 28px; line-height: 1.06; }
+.game-copy h1 { font-size: 28px; line-height: 1.06; }
 .game-copy > p:not(.detail-label) { font-size: 14px; line-height: 1.42; color: var(--muted); }
-.game-actions { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.preview-play { min-height: 36px; border: 1px solid var(--amber); border-radius: 5px; background: #372516; color: var(--amber); padding: 6px 12px; font-size: 13.5px; display: inline-flex; justify-content: center; gap: 7px; align-items: center; }
-.preview-play:hover, .preview-play[aria-pressed="true"] { color: #20140c; background: var(--amber); }
-.game-actions .text-action { min-height: 36px; display: inline-flex; align-items: center; font-size: 13.5px; }
-.game-picker { display: flex; min-width: 0; overflow-x: auto; list-style: none; gap: 10px; padding: 8px 0 2px; margin: 0; border-top: 1px solid var(--border); scrollbar-width: thin; scrollbar-color: #8e7159 transparent; }
-.game-picker li { display: flex; flex: 0 0 auto; }
-.game-picker a { display: flex; align-items: center; gap: 7px; min-height: 40px; max-width: 176px; border-bottom: 2px solid transparent; padding: 2px 5px; text-decoration: none; line-height: 1.2; }
-.game-picker a[aria-current="true"] { border-bottom-color: var(--amber); }
-.game-picker a:focus-visible { outline-offset: -2px; }
-.game-picker img { width: 44px; height: 32px; border-radius: 3px; object-fit: cover; flex-shrink: 0; }
-.game-picker span { font-size: 13px; }
+
+.game-grid, .game-detail {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--amber) transparent;
+}
+.game-grid:not([hidden]) {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 18px 14px;
+  padding: 3px 12px 4px 3px;
+}
+.game-tile {
+  position: relative;
+  border: none;
+  padding: 0;
+  text-align: left;
+  background: none;
+  font-size: 15px;
+}
+.game-tile .game-media { margin-bottom: 7px; }
+.game-tile .game-media :is(img, video) { object-fit: cover; }
+.game-tile video[hidden] { display: none; }
+.game-tile:has(.game-popup) .game-media { outline: 2px solid var(--amber); }
+.game-tile:focus-visible { outline-offset: 1px; }
+.game-index {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: #1c130ed9;
+  font: bold 13px monospace;
+}
+.game-popup {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  left: calc(100% + 10px);
+  top: 45%;
+  transform: translateY(-50%);
+  width: 100%;
+  padding: 15px;
+  background: #211710f7;
+  border: 1px solid #efbc7966;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px #0008;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.game-tile:nth-child(3n) .game-popup { left: auto; right: calc(100% + 10px); }
+.game-popup strong { display: block; color: var(--ink); font: 21px/1.15 var(--paper); }
+.game-popup .detail-label { display: block; margin: 4px 0 8px; text-transform: uppercase; letter-spacing: .07em; font-size: 11px; }
+.game-back, .game-open { padding: 8px 14px; border-radius: 20px; font-size: 14px; border: 1px solid var(--amber); }
+.game-back { color: var(--amber); background: transparent; }
+.game-open { color: var(--espresso); background: var(--amber); text-decoration: none; font-weight: 600; }
+.game-back:hover, .game-open:hover { background: var(--ink); color: var(--espresso); }
+.game-detail:focus-visible { outline-offset: -2px; }
+
 
 /* Projected Handheld physical hardware buttons (1200x482 matches outer Handheld bounds) */
 .desk-handheld-controls {
@@ -616,16 +670,15 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
   padding: 4.75rem clamp(1.1rem, 4vw, 2.5rem) 2.5rem;
 }
 .desk-handheld-screen[data-overlay] {
-  display: block;
+  overflow: hidden;
   background: #1c130ef2;
 }
-.desk-handheld-screen[data-overlay] > * + * { margin-top: 1.15rem; }
 .desk-handheld-screen[data-overlay] :is(.featured-game, .game-media, .game-copy) { min-height: auto; }
 .desk-handheld-screen[data-overlay] .game-toolbar h1 { font-size: clamp(1.9rem, 6vw, 2.6rem); }
 .desk-handheld-screen[data-overlay] .featured-game { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 .desk-handheld-screen[data-overlay] .game-media { width: 100%; height: auto; aspect-ratio: 16 / 10; }
 .desk-handheld-screen[data-overlay] .game-copy { justify-content: flex-start; gap: .5rem; }
-.desk-handheld-screen[data-overlay] .game-copy h2 { font-size: clamp(1.6rem, 5vw, 2.35rem); }
+.desk-handheld-screen[data-overlay] .game-copy h1 { font-size: clamp(1.6rem, 5vw, 2.35rem); }
 .desk-handheld-screen[data-overlay] .game-copy > p:not(.detail-label) { font-size: .98rem; }
 
 .desk-laptop-screen[data-overlay] {
@@ -654,13 +707,11 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
 }
 
 @media (max-width: 759px) {
+  .desk-handheld-screen[data-overlay] .game-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-right: 4px; }
+  .desk-handheld-screen[data-overlay] .game-popup { display: none; }
+  .desk-handheld-screen[data-overlay] .game-filters { gap: 5px; }
+  .desk-handheld-screen[data-overlay] .game-filters a { padding-inline: 9px; }
   .desk-handheld-screen[data-overlay] .featured-game { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-  .desk-handheld-screen[data-overlay] .game-actions { flex-direction: column; align-items: stretch; }
-  .desk-handheld-screen[data-overlay] .game-actions .text-action { justify-content: center; }
-  .desk-handheld-screen[data-overlay] .game-picker { display: grid; grid-template-columns: 1fr; overflow: visible; gap: 0; }
-  .desk-handheld-screen[data-overlay] .game-picker a { max-width: none; width: 100%; min-height: 3rem; gap: .75rem; padding-block: .4rem; }
-  .desk-handheld-screen[data-overlay] .game-picker li + li { border-top: 1px solid var(--border); }
-  .desk-handheld-screen[data-overlay] .game-picker a[aria-current="true"] { border-bottom: 0; color: var(--amber); }
   .desk-laptop-screen[data-overlay] .laptop-case-body { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 }
 
