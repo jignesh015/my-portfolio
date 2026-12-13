@@ -298,15 +298,22 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
   border-radius: 6px;
   background: #1c130e;
 }
+@media (any-hover: hover) {
+  .desk-handheld-screen:not([data-overlay]),
+  .desk-handheld-screen:not([data-overlay]) * {
+    cursor: url('./reticule.svg') 28 28, crosshair;
+  }
+}
 .game-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
 .game-toolbar h1 { font-size: 26px; line-height: 1; }
 .game-filters { display: flex; gap: 10px; flex-wrap: wrap; }
 .game-filters a { min-height: 32px; display: inline-flex; align-items: center; border: 1px solid transparent; border-radius: 20px; background: #fff1dc0c; padding-inline: 14px; color: var(--muted); font-size: 13.5px; text-decoration: none; }
 .game-filters a:hover { color: var(--ink); }
 .game-filters a[aria-current="true"] { color: var(--amber); border-color: var(--amber); }
-.featured-game { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; align-items: stretch; min-height: 100%; }
+.featured-game { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; align-items: center; }
 .game-media { display: block; position: relative; min-width: 0; aspect-ratio: 4/3; background: #0f0c11; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
 .game-media img, .game-media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.desk-handheld-screen:not([data-overlay]) .featured-game .game-media { max-height: 340px; }
 .game-copy { display: flex; flex-direction: column; gap: 6px; justify-content: center; min-height: 0; }
 .detail-label { color: var(--amber); font-size: 12.5px; line-height: 1.4; }
 .game-copy h1 { font-size: 28px; line-height: 1.06; }
@@ -326,6 +333,26 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
   gap: 18px 14px;
   padding: 3px 12px 4px 3px;
 }
+/* Fit two complete rows in the projected handheld, leaving later rows scrollable. */
+.desk-handheld-screen:not([data-overlay]) .game-grid {
+  --row-gap: 12px;
+  row-gap: var(--row-gap);
+  grid-auto-rows: calc((100% - var(--row-gap)) / 2);
+}
+.desk-handheld-screen:not([data-overlay]) .game-tile {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.desk-handheld-screen:not([data-overlay]) .game-tile .game-media {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  margin-bottom: 5px;
+  aspect-ratio: auto;
+}
 .game-tile {
   position: relative;
   border: none;
@@ -337,7 +364,7 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
 .game-tile .game-media { margin-bottom: 7px; }
 .game-tile .game-media :is(img, video) { object-fit: cover; }
 .game-tile video[hidden] { display: none; }
-.game-tile:has(.game-popup) .game-media { outline: 2px solid var(--amber); }
+.game-tile[data-current] .game-media, .game-tile[data-hovered] .game-media { outline: 2px solid var(--amber); }
 .game-tile:focus-visible { outline-offset: 1px; }
 .game-index {
   position: absolute;
@@ -352,10 +379,8 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
   position: absolute;
   z-index: 1;
   pointer-events: none;
-  left: calc(100% + 10px);
-  top: 45%;
-  transform: translateY(-50%);
-  width: 100%;
+  left: 0;
+  top: 0;
   padding: 15px;
   background: #211710f7;
   border: 1px solid #efbc7966;
@@ -365,7 +390,6 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
   line-height: 1.5;
   color: var(--muted);
 }
-.game-tile:nth-child(3n) .game-popup { left: auto; right: calc(100% + 10px); }
 .game-popup strong { display: block; color: var(--ink); font: 21px/1.15 var(--paper); }
 .game-popup .detail-label { display: block; margin: 4px 0 8px; text-transform: uppercase; letter-spacing: .07em; font-size: 11px; }
 .game-back, .game-open { padding: 8px 14px; border-radius: 20px; font-size: 14px; border: 1px solid var(--amber); }
@@ -397,13 +421,18 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
   border-radius: 50%;
   background: transparent;
   pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
 }
-.device-button:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 2px #efbc79cc, 0 0 10px #efbc7966; }
-.device-button:is(.control-left-stick, .control-right-stick) { width: 78px; height: 78px; touch-action: none; cursor: grab; }
-.device-button:is(.control-l, .control-r) { width: 112px; height: 44px; border-radius: 14px; }
-.device-button:is(.control-minus, .control-plus, .control-home) { width: 30px; height: 30px; }
-.control-l { --cx: 5.16%; --cy: 11.10%; }
-.control-r { --cx: 94.84%; --cy: 11.10%; }
+.device-button:is(.control-left-stick, .control-right-stick) { width: 88px; height: 88px; cursor: grab; }
+.device-button:is(.control-left-stick, .control-right-stick):active { cursor: grabbing; }
+.device-button:is(.control-l, .control-r, .control-zl, .control-zr) { width: 68px; height: 30px; border-radius: 8px; }
+.control-l { --cx: 2.8%; --cy: 8%; }
+.control-r { --cx: 97.2%; --cy: 8%; }
+.control-zl { --cx: 7%; --cy: 1.8%; }
+.control-zr { --cx: 93%; --cy: 1.8%; }
+.control-capture { --cx: 8.91%; --cy: 71.22%; }
+.control-auxiliary { --cx: 91.09%; --cy: 81%; }
 .control-minus { --cx: 8.88%; --cy: 12.64%; }
 .control-plus { --cx: 91.17%; --cy: 12.64%; }
 .control-left-stick { --cx: 6.06%; --cy: 26.78%; }

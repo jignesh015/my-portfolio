@@ -1,3 +1,4 @@
+import { bindHandheld, type Feedback } from './handheld';
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import {
@@ -78,6 +79,7 @@ type Props = {
   lockScreen: RefObject<HTMLDivElement | null>;
   phoneScreen: RefObject<HTMLDivElement | null>;
   deviceScreen: RefObject<HTMLDivElement | null>;
+  feedback: RefObject<Feedback | null>;
   handheldControls: RefObject<HTMLDivElement | null>;
   onReady: () => void;
   onSettled: () => void;
@@ -137,6 +139,7 @@ function Desk({
   lockScreen,
   phoneScreen,
   deviceScreen,
+  feedback,
   handheldControls,
   onReady,
   onSettled,
@@ -151,6 +154,17 @@ function Desk({
   const busStart = useRef(-Infinity);
   const lastLaunch = useRef(launch);
   const { camera, size, gl, scene: threeScene, invalidate, setDpr } = useThree();
+  useLayoutEffect(() => {
+    if (!projected || activeDestination !== 'games') return;
+    const hardware = bindHandheld(scene, invalidate, reducedMotion);
+    feedback.current = hardware.feedback;
+    return () => {
+      feedback.current = null;
+      hardware.dispose();
+      invalidate();
+    };
+  }, [scene, feedback, invalidate, projected, activeDestination, reducedMotion]);
+
   useLayoutEffect(() => {
     threeScene.environmentIntensity = lampOn ? .85 : .58;
     // Respond immediately even when the scene is waiting on the next vapor tick.
@@ -872,6 +886,7 @@ function Desk({
       if (renderedDestination === 'games' && controlsEl) {
         projectPlaneToElement(controlsEl, sceneNodes.handheldFaceCorners, camera, size.width, size.height, scratch.controlsProjected);
         controlsEl.style.opacity = String(screenOpacity);
+        controlsEl.inert = screenOpacity < .5 || activeDestination !== 'games';
       }
     }
 

@@ -1,3 +1,4 @@
+import type { Feedback } from './handheld';
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { preload } from 'react-dom';
 import { assetUrl } from './assetUrl';
@@ -69,6 +70,7 @@ export default function Workstation({
   const [phoneLabel, setPhoneLabel] = useState('');
   const phoneScreen = useRef<HTMLDivElement>(null);
   const deviceScreen = useRef<HTMLDivElement>(null);
+  const feedback = useRef<Feedback | null>(null);
   const handheldControls = useRef<HTMLDivElement>(null);
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
@@ -290,6 +292,7 @@ export default function Workstation({
                   lockScreen={lockScreen}
                   phoneScreen={phoneScreen}
                   deviceScreen={deviceScreen}
+                  feedback={feedback}
                   handheldControls={handheldControls}
                   onReady={markReady}
                   onSettled={markSettled}
@@ -385,6 +388,7 @@ export default function Workstation({
         {renderedDestination === 'games' && renderedPage.kind === 'games' && (
           <GameLibrary
             screenRef={deviceScreen}
+            feedback={feedback}
             controlsRef={handheldControls}
             gameId={renderedPage.gameId}
             filter={renderedPage.filter}
