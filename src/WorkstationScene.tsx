@@ -455,12 +455,12 @@ function Desk({
       throw Error('Missing Notebook nodes');
     }
     const notebookPoseBase = {
-      center: new Vector3(-.067, .0195, 0).applyQuaternion(night.opened).add(night.reading),
+      center: new Vector3(-.046, .0195, 0).applyQuaternion(night.opened).add(night.reading),
       right: new Vector3(1, 0, 0),
       up: new Vector3(0, 1, 0),
       normal: new Vector3(0, 0, 1),
-      fitW: 0.312 * 1.1,
-      fitH: 0.214 * 1.2,
+      fitW: 0.344,
+      fitH: 0.22,
     };
 
     return {
@@ -647,7 +647,7 @@ function Desk({
   useEffect(() => {
     if (focus && !activeDestination) outlineTarget.current = focus;
     invalidate();
-  }, [focus, activeDestination, invalidate]);
+  }, [focus, activeDestination, projected, renderedDestination, invalidate]);
 
   useEffect(() => {
     if (isInitialMount.current) {

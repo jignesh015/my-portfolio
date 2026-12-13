@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import portfolio from './content/portfolio.json';
 import original from './content/site.json';
 import { assetUrl } from './assetUrl';
@@ -101,6 +101,26 @@ export function LaptopDevice({
   );
 }
 
+function Career({ start, end }: { start: number; end?: number }) {
+  return (
+    <ol className="career-list" start={start + 1}>
+      {portfolio.experience.slice(start, end).map(role => (
+        <li key={role.company}>
+          <h2>{role.company}</h2>
+          <p className="job-line">{role.role} · {role.dates}</p>
+          <p>{role.summary}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const bookmarks = [
+  { label: 'Experience', path: 'M3 8L21 7 21 20 3 21Z M8 7V4L15 3 16 7 M3 11Q12 15 21 11 M11 12V15H13V12' },
+  { label: 'About me', path: 'M12 3C5 3 6 13 12 12S18 3 12 3 M3 21C4 11 20 11 21 20Z' },
+  { label: 'Download CV', path: 'M12 2L11.5 15 M6 10L12 16 18 9 M3 16L3 21 21 20 21 16' },
+];
+
 export function NotebookDevice({
   screenRef,
   projected,
@@ -108,63 +128,106 @@ export function NotebookDevice({
   screenRef?: RefObject<HTMLDivElement | null>;
   projected: boolean;
 }) {
+  const [page, setPage] = useState(0);
+  const [single, setSingle] = useState(false);
+  const touch = useRef(0);
+  const wheel = useRef({ time: 0, delta: 0, turned: false });
+  const section = Math.floor(page / 2);
+  const current = single ? page : section * 2;
+  const step = single ? 1 : 2;
+  const last = single ? 3 : 2;
+
+  useEffect(() => {
+    const query = window.matchMedia('(max-aspect-ratio: 1/1)');
+    const update = () => setSingle(!projected && query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, [projected]);
+
+  function turn(direction: number) {
+    setPage(Math.max(0, Math.min(last, current + direction * step)));
+  }
+
+  const pages = [
+    <>
+      <h1>Experience</h1>
+      <Career start={0} end={3} />
+    </>,
+    <Career start={3} />,
+    <>
+      <h1>About me</h1>
+      <figure className="notebook-photo">
+        <img src={assetUrl(original.about.imageSmall)} alt={original.about.imageAlt} width="184" height="184" />
+        <figcaption>{portfolio.name} · {portfolio.location}</figcaption>
+      </figure>
+      <p>{portfolio.intro}</p>
+      <p>{original.about.paragraphs[1]}</p>
+    </>,
+    <>
+      <h2 className="ink-heading">Education</h2>
+      {portfolio.education.map(item => (
+        <div key={item.school}>
+          <h3>{item.title}</h3>
+          <p>{item.school}</p>
+          <p>{item.detail}</p>
+        </div>
+      ))}
+      <h2 className="ink-heading">Skills</h2>
+      <p>Unity &amp; C# for gameplay, XR interactions and real-time 3D.</p>
+      <p>MediaPipe body tracking, Mirror multiplayer, Steamworks integration and Unity content delivery.</p>
+    </>,
+  ];
+
   return (
-    <div ref={screenRef} className="desk-device-screen desk-notebook-screen" data-overlay={!projected || undefined}>
-      <div className="notebook-spread">
-        <div className="notebook-page notebook-page-left">
-          <header className="notebook-header">
-            <h1 id="experience-title">Experience</h1>
-            <p>Game development, XR, and real-time 3D work in India and the UK.</p>
-          </header>
-          <section aria-labelledby="roles-title">
-            <h2 id="roles-title">Roles</h2>
-            <ol className="career-list">
-              {portfolio.experience.map(role => (
-                <li key={role.company}>
-                  <p className="detail-label">{role.dates}</p>
-                  <div>
-                    <h3>{role.company}</h3>
-                    <p className="career-role">{role.role}</p>
-                    <p>{role.summary}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
+    <div ref={screenRef} className="desk-device-screen desk-notebook-screen" data-overlay={!projected || undefined}
+      onWheel={event => {
+        if (event.ctrlKey || !event.deltaY) return;
+        const gesture = wheel.current;
+        if (event.timeStamp - gesture.time > 160 || gesture.delta * event.deltaY < 0) {
+          gesture.delta = 0;
+          gesture.turned = false;
+        }
+        gesture.time = event.timeStamp;
+        if (gesture.turned) return;
+        gesture.delta += event.deltaY * (event.deltaMode ? 40 : 1);
+        if (Math.abs(gesture.delta) >= 36) {
+          turn(Math.sign(gesture.delta));
+          gesture.turned = true;
+        }
+      }}
+      onTouchStart={event => { touch.current = event.touches[0].clientX; }}
+      onTouchEnd={event => {
+        const dx = touch.current - event.changedTouches[0].clientX;
+        if (Math.abs(dx) > 45) turn(Math.sign(dx));
+      }}
+      onKeyDown={event => {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+          event.preventDefault();
+          turn(event.key === 'ArrowRight' ? 1 : -1);
+        }
+      }}>
+      <div className="notebook-spread" data-single={single || undefined}>
+        {pages.map((content, index) => (
+          <section key={index} className="notebook-page"
+            data-before={index < current || undefined}
+            data-after={index >= current + step || undefined}
+            aria-hidden={index < current || index >= current + step}>
+            {content}
+            <span className="folio">{index + 1} / 4</span>
           </section>
-        </div>
-        <div className="notebook-page notebook-page-right">
-          <section aria-labelledby="education-title">
-            <h2 id="education-title">Education</h2>
-            {portfolio.education.map(item => (
-              <div className="education-entry" key={item.school}>
-                <h3>{item.title}</h3>
-                <p>{item.school}</p>
-                <p className="detail-label">{item.detail}</p>
-              </div>
-            ))}
-          </section>
-          <section aria-labelledby="skills-title">
-            <h2 id="skills-title">Skills</h2>
-            <p>Unity and C# for gameplay, XR interactions and real-time 3D.</p>
-            <p>MediaPipe body tracking, Mirror multiplayer, Steamworks integration, and Unity content delivery.</p>
-          </section>
-          <section className="personal-note" aria-labelledby="off-desk">
-            <img
-              src={assetUrl(original.about.imageSmall)}
-              width="72"
-              height="72"
-              alt={original.about.imageAlt}
-              loading="lazy"
-            />
-            <div>
-              <h2 id="off-desk">Away from the desk</h2>
-              <p>{original.about.paragraphs[1]}</p>
-            </div>
-          </section>
-          <div className="notebook-cv">
-            <a className="cv-link" href={assetUrl(portfolio.cv)} download>Download CV</a>
-          </div>
-        </div>
+        ))}
+        <button className="page-edge previous" aria-label="Previous page" disabled={!current} onClick={() => turn(-1)}>←</button>
+        <button className="page-edge next" aria-label="Next page" disabled={current === last} onClick={() => turn(1)}>→</button>
+        <nav aria-label="Notebook bookmarks" className="bookmarks">
+          {bookmarks.map(({ label, path }, index) => {
+            const tab = <><svg viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>{label}</>;
+            return index === 2
+              ? <a key={label} href={assetUrl(portfolio.cv)} download>{tab}</a>
+              : <button key={label} aria-pressed={section === index} onClick={() => setPage(index * 2)}>{tab}</button>;
+          })}
+        </nav>
+        <span className="notebook-status" aria-live="polite">{bookmarks[section].label}, page {current + 1} of 4</span>
       </div>
     </div>
   );
