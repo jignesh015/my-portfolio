@@ -8,6 +8,13 @@ function SocialIcon({ icon }: { icon: string }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 3-2 5c0 2 3 3 4 1 1 2 4 2 6 0 2 2 5 2 6 0 1 2 4 1 4-1l-2-5ZM4 11v9h16v-9"/><path d="M8 15h8l1 4-3-1h-4l-3 1ZM9 14v3m-1.5-1.5h3m4 0h.01"/></svg>;
 }
 
-export default function Socials() {
-  return <div className="socials">{socials.map(social => <a href={trackedUrl(social.url)} key={social.icon} {...linkProps} aria-label={social.label}><span className="social-icon"><SocialIcon icon={social.icon} /></span><span>{social.label}</span></a>)}</div>;
+export default function Socials({ onHighlight }: { onHighlight?: (label: string) => void }) {
+  return <div className="socials">{socials.map(social => (
+    <a href={trackedUrl(social.url)} key={social.icon} {...linkProps} aria-label={social.label}
+      onPointerEnter={() => onHighlight?.(social.label)} onPointerLeave={() => onHighlight?.('')}
+      onFocus={() => onHighlight?.(social.label)} onBlur={() => onHighlight?.('')}>
+      <span className="social-icon"><SocialIcon icon={social.icon} /></span>
+      <span>{social.label}</span>
+    </a>
+  ))}</div>;
 }

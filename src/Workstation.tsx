@@ -66,6 +66,7 @@ export default function Workstation({
 }: Props) {
   const activeDestination: DeskDestination | null = page.kind === 'home' ? null : page.kind;
   const lockScreen = useRef<HTMLDivElement>(null);
+  const [phoneLabel, setPhoneLabel] = useState('');
   const phoneScreen = useRef<HTMLDivElement>(null);
   const deviceScreen = useRef<HTMLDivElement>(null);
   const handheldControls = useRef<HTMLDivElement>(null);
@@ -327,10 +328,10 @@ export default function Workstation({
         <div className="desk-hotspots" inert={!settled || activeDestination !== null}>
           <button className="desk-hotspot" style={hotspotStyle('lamp')} aria-label="Desk lamp"
             aria-pressed={lampOn} onClick={() => setLampOn(on => !on)}>
-            <span>Turn {lampOn ? 'off' : 'on'} lamp</span>
+            <span className="desk-callout">Turn {lampOn ? 'off' : 'on'} lamp</span>
           </button>
           <button ref={busButton} className="desk-hotspot" style={hotspotStyle('bus')} onClick={() => setLaunch(n => n + 1)}>
-            <span>Launch bus</span>
+            <span className="desk-callout" data-side="left" data-below>Launch bus</span>
           </button>
           {destinations.map(id => (
             <a
@@ -351,14 +352,19 @@ export default function Workstation({
               }}
               onPointerLeave={() => setFocus(null)}
             >
-              <span>{portfolio.sections[id].title}</span>
+              <span className="desk-callout" data-side={id === 'experience' ? 'left' : undefined} data-below={id === 'games' || undefined}>{portfolio.sections[id].title}</span>
             </a>
           ))}
+          {!compactScreen && phoneLabel && (
+            <div className="phone-callout" aria-hidden="true">
+              <span className="desk-callout" data-side="left">{phoneLabel}</span>
+            </div>
+          )}
         </div>
         <div ref={phoneScreen} className="desk-phone" inert={!settled || activeDestination !== null} data-compact={compactScreen || undefined}>
           <div className="desk-phone-contacts" inert={compactScreen}>
             <h2>{portfolio.contact.label}</h2>
-            <Socials />
+            <Socials onHighlight={setPhoneLabel} />
           </div>
           {compactScreen && <ContactButton className="desk-phone-open" />}
         </div>

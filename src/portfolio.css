@@ -123,10 +123,65 @@ html:has(.home-main) { overflow: clip; overscroll-behavior: none; }
 button.desk-hotspot:disabled { visibility: hidden; }
 button.desk-hotspot { background: none; border: 0; padding: 0; }
 .desk-hotspot { display: flex; align-items: flex-end; justify-content: center; position: absolute; inset: var(--desk-hitbox); pointer-events: auto; text-decoration: none; color: var(--ink); }
-.desk-hotspot span { opacity: 0; padding: .43rem .68rem; border-radius: .25rem; background: #1d130deb; font-size: .88rem; white-space: nowrap; transform: translateY(.7rem); }
+@font-face {
+  font-family: Caveat;
+  src: url('/fonts/caveat/caveat-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+.desk-callout {
+  position: absolute;
+  bottom: calc(100% + .25em);
+  left: 50%;
+  display: flex;
+  align-items: flex-start;
+  gap: .14em;
+  width: max-content;
+  max-width: 8em;
+  pointer-events: none;
+  opacity: 0;
+  color: white;
+  font: 600 clamp(17px, min(3cqw, 5.6cqh), 64px)/.92 Caveat, 'Segoe Print', cursive;
+  text-align: left;
+  text-wrap: balance;
+  filter: drop-shadow(0 2px 3px #100d20cc);
+}
+.desk-callout::before {
+  content: '';
+  flex: none;
+  width: 2.6em;
+  height: 2.4em;
+  margin: .3em 0 0 -.45em;
+  background: url('./desk-arrow.svg') center / contain no-repeat;
+}
+.desk-callout[data-side=left] {
+  left: auto;
+  right: 50%;
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.desk-callout[data-side=left]::before {
+  margin: .3em -.45em 0 0;
+  transform: scaleX(-1);
+}
+.desk-callout[data-below] {
+  top: calc(100% + .2em);
+  bottom: auto;
+  align-items: flex-end;
+  font-size: min(2.4cqw, 4.35cqh);
+}
+.desk-callout[data-below]::before {
+  margin-block: 0 .3em;
+  scale: 1 -1;
+}
+.phone-callout { position: absolute; left: 81.7%; top: 45%; }
+.phone-callout .desk-callout { opacity: 1; }
 .desk-hotspot:focus-visible { outline: none; }
-.desk-hotspot:hover span, .desk-hotspot:focus-visible span { opacity: 1; }
-.desk-hotspot:focus-visible span { outline: 2px solid var(--amber); outline-offset: 3px; }
+.desk-hotspot:is(:hover, :focus-visible) span { opacity: 1; }
+.desk-hotspot:focus-visible span { color: var(--amber); }
+@media (prefers-reduced-motion: no-preference) {
+  .desk-callout { transition: opacity .15s ease; }
+}
 .desk-home[data-zoomed] .desk-intro { visibility: hidden; }
 .desk-home:not([data-zoomed]):has(.desk-frame[data-failed]) .desk-destinations {
   display: flex; position: absolute; bottom: 0; inset-inline: 0; justify-content: space-evenly; align-items: center;
