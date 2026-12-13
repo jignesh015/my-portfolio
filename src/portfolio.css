@@ -240,26 +240,22 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
 .desk-back-button {
   display: inline-flex;
   align-items: center;
-  gap: .45rem;
+  gap: .35rem;
   min-height: 2.75rem;
-  padding: .5rem 1.05rem .5rem .8rem;
-  border: 1px solid #efbc7952;
-  border-radius: 999px;
-  background: #1a110cdb;
-  backdrop-filter: blur(10px);
-  color: var(--ink);
-  font-size: .92rem;
-  font-weight: 500;
-  box-shadow: 0 8px 24px #00000073;
-  transition: border-color .18s ease, color .18s ease, background-color .18s ease, transform .18s ease;
+  padding: .35rem .55rem;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  font: 600 clamp(1.5rem, 2vw, 2rem)/1 Caveat, 'Segoe Print', cursive;
+  filter: drop-shadow(0 2px 3px #100d20cc);
+  transition: color .18s ease, transform .18s ease;
 }
-.desk-back-button:hover {
-  border-color: var(--amber);
-  color: var(--amber);
-  background: #241811ed;
-}
-.desk-back-button:active { transform: translateY(1px); }
-
+.desk-back-button svg { width: 1em; height: 1em; }
+.desk-back-button small { font-size: .65em; }
+.desk-back-button:hover { color: #fff; transform: translateX(-3px); }
+.desk-back-button:focus-visible { outline: none; text-decoration: underline; text-underline-offset: .2em; }
+.desk-back-button:active { transform: translateX(-3px); }
 /* Shared projected 3D device screen host */
 .desk-device-screen {
   position: absolute;

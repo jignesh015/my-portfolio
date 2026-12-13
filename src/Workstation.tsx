@@ -243,7 +243,13 @@ export default function Workstation({
   useEffect(() => {
     if (activeDestination === null) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.key !== 'Escape') return;
+      if (event.defaultPrevented || (event.key !== 'Escape' && event.key !== ' ')) return;
+      if (event.key === ' ') {
+        const target = event.target;
+        if (target instanceof HTMLElement && target !== backButtonRef.current &&
+            target.closest('button, a, input, textarea, select, [contenteditable="true"], [role="button"], [role="slider"]')) return;
+        if (event.repeat) return;
+      }
       const popover = document.getElementById(contactPopoverId);
       if (popover?.matches(':popover-open')) return;
       event.preventDefault();
@@ -397,7 +403,7 @@ export default function Workstation({
               <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12.5 4.5 7 10l5.5 5.5" />
               </svg>
-              <span>Back to desk</span>
+              <span>Back <small>[Space]</small></span>
             </button>
           </div>
         )}
