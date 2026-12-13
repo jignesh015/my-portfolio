@@ -111,6 +111,21 @@ html:has(.home-main) { overflow: clip; overscroll-behavior: none; }
 }
 .desk-enter-prompt svg { display: block; width: 100%; filter: drop-shadow(0 2px 5px #08051c80); }
 .desk-enter-loader { position: absolute; inset: 0; }
+.desk-enter-loading-text {
+  position: absolute; top: 60%; left: calc(26 / 64 * 100%); transform: translateX(-50%);
+  white-space: nowrap; font-size: 13px; font-weight: 400; letter-spacing: .04em; color: #fff9efbf;
+  text-shadow: 0 1px 4px #08051c; animation: desk-fade-in .3s ease-out;
+}
+@keyframes desk-loading-dots {
+  0% { clip-path: inset(0 66.666% 0 0); }
+  33.333% { clip-path: inset(0 33.333% 0 0); }
+  66.666%, 100% { clip-path: inset(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .desk-enter[aria-busy="true"] .desk-enter-loading-text span {
+    display: inline-block; animation: desk-loading-dots 1.2s step-end infinite;
+  }
+}
 .desk-enter-loader::before {
   content: ""; position: absolute; inset: 0;
   /* Keep the glow centered on the SVG's persistent tap ring. */

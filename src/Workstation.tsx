@@ -88,6 +88,7 @@ export default function Workstation({
   const [failed, setFailed] = useState(false);
   const [live, setLive] = useState(false);
   const [ready, setReady] = useState(false);
+  const [showLoadingText, setShowLoadingText] = useState(false);
   const [entered, setEntered] = useState(activeDestination !== null);
   const [flying, setFlying] = useState(false);
   const finishFlight = useCallback(() => setFlying(false), []);
@@ -100,6 +101,24 @@ export default function Workstation({
   const [renderedPage, setRenderedPage] = useState<Page>(page);
 
   const projected = live && ready && !useOverlay;
+
+  useEffect(() => {
+    if (ready || failed || entered || activeDestination !== null || showLoadingText) return;
+    const reveal = () => setShowLoadingText(true);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)) reveal();
+    };
+    window.addEventListener('click', reveal);
+    window.addEventListener('wheel', reveal, { passive: true });
+    window.addEventListener('touchmove', reveal, { passive: true });
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('click', reveal);
+      window.removeEventListener('wheel', reveal);
+      window.removeEventListener('touchmove', reveal);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [ready, failed, entered, activeDestination, showLoadingText]);
 
   useEffect(() => {
     if (!flying) return;
@@ -385,7 +404,9 @@ export default function Workstation({
             }}
           >
             <span className="desk-enter-prompt" aria-hidden="true">
-              <span className="desk-enter-loader" />
+              <span className="desk-enter-loader">
+                {showLoadingText && <span className="desk-enter-loading-text">Loading<span>...</span></span>}
+              </span>
               <svg viewBox="0 0 64 72" fill="none" stroke="currentColor" strokeWidth="2.2"
                 strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="26" cy="21" r="8" opacity=".55" />

@@ -179,7 +179,7 @@ export function arrangeDesk(scene: Object3D, props: Object3D) {
 
 // Durations in seconds. Motion is sampled from elapsed time, independent of refresh rate.
 const exitTime = .77;
-const dropTime = exitTime + 2.5;
+const dropTime = exitTime + 1.25;
 export const busLanding = dropTime + .58;
 export const busDuration = busLanding + .38;
 
