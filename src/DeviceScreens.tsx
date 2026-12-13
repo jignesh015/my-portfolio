@@ -1,3 +1,4 @@
+import { play } from './sfx';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import portfolio from './content/portfolio.json';
 import original from './content/site.json';
@@ -145,8 +146,14 @@ export function NotebookDevice({
     return () => query.removeEventListener('change', update);
   }, [projected]);
 
+  function goTo(next: number) {
+    if (next === current) return;
+    play('page');
+    setPage(next);
+  }
+
   function turn(direction: number) {
-    setPage(Math.max(0, Math.min(last, current + direction * step)));
+    goTo(Math.max(0, Math.min(last, current + direction * step)));
   }
 
   const pages = [
@@ -224,7 +231,7 @@ export function NotebookDevice({
             const tab = <><svg viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>{label}</>;
             return index === 2
               ? <a key={label} href={assetUrl(portfolio.cv)} download>{tab}</a>
-              : <button key={label} aria-pressed={section === index} onClick={() => setPage(index * 2)}>{tab}</button>;
+              : <button key={label} aria-pressed={section === index} onClick={() => goTo(index * 2)}>{tab}</button>;
           })}
         </nav>
         <span className="notebook-status" aria-live="polite">{bookmarks[section].label}, page {current + 1} of 4</span>

@@ -1,3 +1,4 @@
+import { play } from './sfx';
 import { bindHandheld, type Feedback } from './handheld';
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
@@ -33,7 +34,7 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { animateBus, arrangeDesk, busDuration } from './nightDesk';
+import { animateBus, arrangeDesk, busDuration, busLanding } from './nightDesk';
 import { assetUrl } from './assetUrl';
 import portfolio from './content/portfolio.json';
 import { compact, desktop } from './content/desk-framing.json';
@@ -164,6 +165,7 @@ function Desk({
   sky.repeat.y = 6; // Clamp the upper sky above the skyline on portrait screens.
   const night = useMemo(() => arrangeDesk(scene, props), [scene, props]);
   const busStart = useRef(-Infinity);
+  const impactPending = useRef(false);
   const lastLaunch = useRef(launch);
   const { camera, size, gl, scene: threeScene, invalidate, setDpr } = useThree();
   useLayoutEffect(() => {
@@ -829,10 +831,18 @@ function Desk({
     const duration = reducedMotion ? .25 : busDuration;
     if (lastLaunch.current !== launch) {
       lastLaunch.current = launch;
-      if (now - busStart.current >= duration) busStart.current = now;
+      if (now - busStart.current >= duration) {
+        busStart.current = now;
+        impactPending.current = !reducedMotion;
+      }
     }
     if (zoomTarget.current) busStart.current = -Infinity;
     const elapsedBus = now - busStart.current;
+    // The first impact in fall_down.mp3 is about 50 ms into the clip.
+    if (impactPending.current && elapsedBus >= busLanding - .05) {
+      impactPending.current = false;
+      if (!reducedMotion && elapsedBus < duration) play('fall');
+    }
     const running = animateBus(night.camper, night.busContact, elapsedBus, size.width / size.height, reducedMotion);
     const button = busButton.current;
     if (button && button.disabled !== (elapsedBus < duration)) button.disabled = elapsedBus < duration;

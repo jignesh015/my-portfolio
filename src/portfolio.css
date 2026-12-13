@@ -271,13 +271,13 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
 .social-icon { display: inline-flex; width: 1.05rem; height: 1.05rem; }
 .social-icon svg { width: 100%; height: 100%; }
 
-/* Back to desk floating control */
+/* Floating desk controls */
 .desk-back-bar {
   position: fixed;
   inset: clamp(.9rem, 2.5vw, 1.5rem) auto auto clamp(.9rem, 3vw, 2rem);
   z-index: 6;
 }
-.desk-back-button {
+.desk-back-button, .desk-sound {
   display: inline-flex;
   align-items: center;
   gap: .35rem;
@@ -291,11 +291,10 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
   filter: drop-shadow(0 2px 3px #100d20cc);
   transition: color .18s ease, transform .18s ease;
 }
-.desk-back-button svg { width: 1em; height: 1em; }
+:is(.desk-back-button, .desk-sound) svg { width: 1em; height: 1em; }
 .desk-back-button small { font-size: .65em; }
-.desk-back-button:hover { color: #fff; transform: translateX(-3px); }
-.desk-back-button:focus-visible { outline: none; text-decoration: underline; text-underline-offset: .2em; }
-.desk-back-button:active { transform: translateX(-3px); }
+:is(.desk-back-button, .desk-sound):is(:hover, :active) { color: #fff; transform: translateX(-3px); }
+:is(.desk-back-button, .desk-sound):focus-visible { outline: none; text-decoration: underline; text-underline-offset: .2em; }
 /* Shared projected 3D device screen host */
 .desk-handheld-screen, .desk-laptop-screen {
   --espresso: #321027;
@@ -777,4 +776,26 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
+}
+
+.desk-sound {
+  position: fixed;
+  z-index: 20;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  font-size: clamp(1.15rem, 1.5vw, 1.4rem);
+  visibility: hidden;
+  opacity: 0;
+}
+.home-main:has(.desk-frame:is([data-settled], [data-failed])) + .desk-sound {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity .45s ease-out, color .18s ease, transform .18s ease;
+}
+.desk-sound svg { width: .85em; height: .85em; }
+.desk-sound small { font-size: .65em; }
+@media (max-width: 839px) {
+  body:has(.desk-home:not([data-zoomed]) .desk-frame:is([data-settled], [data-failed])) .desk-sound {
+    bottom: calc(3.4rem + env(safe-area-inset-bottom));
+  }
 }

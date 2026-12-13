@@ -1,3 +1,4 @@
+import { play, readMute, setMute } from './sfx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import portfolio from './content/portfolio.json';
 import { assetUrl } from './assetUrl';
@@ -17,27 +18,56 @@ import Workstation, { ContactButton, contactPopoverId } from './Workstation';
 
 export default function App({ page: initialPage }: { page: Page }) {
   const [page, setPage] = useState<Page>(initialPage);
+  const [muted, setMuted] = useState(false);
+  useEffect(() => setMuted(readMute()), []);
+  const toggleSound = useCallback(() => {
+    const next = !muted;
+    setMute(next);
+    setMuted(next);
+  }, [muted]);
+  useEffect(() => {
+    const onMuteKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'm' || event.defaultPrevented || event.repeat ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement &&
+          (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"]'))) return;
+      event.preventDefault();
+      toggleSound();
+    };
+    window.addEventListener('keydown', onMuteKey);
+    return () => window.removeEventListener('keydown', onMuteKey);
+  }, [toggleSound]);
   const contactPanel = useRef<HTMLElement>(null);
   const isZoomed = page.kind !== 'home';
 
+  const changePage = useCallback((next: Page) => {
+    if (page.kind === 'home' && next.kind !== 'home') {
+      play(next.kind === 'experience' ? 'book' : 'device');
+    } else if (next.kind === 'home' && (page.kind === 'games' || page.kind === 'work')) {
+      play('return');
+    }
+    setPage(next);
+  }, [page.kind]);
+
   const navigatePath = useCallback((path: string, filter?: GameFilter) => {
     const next = getPage(path);
-    setPage(next.kind === 'games' && filter ? { ...next, filter } : next);
+    changePage(next.kind === 'games' && filter ? { ...next, filter } : next);
     window.history.pushState({ filter }, '', portfolioUrl(path));
     document.title = getMeta(path).title;
-  }, []);
+  }, [changePage]);
 
   useEffect(() => {
     const onPopState = () => {
       const path = currentPath(location.pathname);
       const next = getPage(path);
       if (next.kind === 'games' && next.gameId) next.filter = history.state?.filter ?? 'all';
-      setPage(next);
+      changePage(next);
       document.title = getMeta(path).title;
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [changePage]);
 
   useEffect(() => {
     const openContactLink = () => {
@@ -89,6 +119,16 @@ export default function App({ page: initialPage }: { page: Page }) {
           </section>
         </section>
       </main>
+      <button className="desk-sound" type="button" aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
+        title={muted ? 'Unmute sound effects' : 'Mute sound effects'}
+        onClick={toggleSound}>
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor"
+          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3Z" />
+          <path d={muted ? 'M16 9l6 6m0-6-6 6' : 'M16 9q3 3 0 6m3-9q6 6 0 12'} />
+        </svg>
+        <span>{muted ? 'Unmute' : 'Mute'} <small>[M]</small></span>
+      </button>
     </>
   );
 }

@@ -180,8 +180,8 @@ export function arrangeDesk(scene: Object3D, props: Object3D) {
 // Durations in seconds. Motion is sampled from elapsed time, independent of refresh rate.
 const exitTime = .77;
 const dropTime = exitTime + 2.5;
-const landing = dropTime + .58;
-export const busDuration = landing + .38;
+export const busLanding = dropTime + .58;
+export const busDuration = busLanding + .38;
 
 export function animateBus(bus: Object3D, contact: Vector3, t: number, aspect: number, reduced: boolean) {
   const home = .323;
@@ -196,11 +196,11 @@ export function animateBus(bus: Object3D, contact: Vector3, t: number, aspect: n
     const pull = .029 * MathUtils.smoothstep(t, 0, .28);
     const acceleration = Math.max(0, (t - .31) / (exitTime - .31));
     x += (.35 * Math.max(1.82, aspect) + .1 - home + .029) * acceleration ** 2 - pull;
-  } else if (t >= dropTime && t < landing) {
-    const progress = (t - dropTime) / (landing - dropTime);
+  } else if (t >= dropTime && t < busLanding) {
+    const progress = (t - dropTime) / (busLanding - dropTime);
     height = Math.max(.58, .22 + .61 / aspect) * (1 - progress ** 2);
-  } else if (t >= landing && t < busDuration) {
-    const elapsed = t - landing;
+  } else if (t >= busLanding && t < busDuration) {
+    const elapsed = t - busLanding;
     const first = elapsed < .25;
     const u = first ? elapsed / .25 : (elapsed - .25) / .13;
     height = (first ? .028 : .006) * 4 * u * (1 - u);

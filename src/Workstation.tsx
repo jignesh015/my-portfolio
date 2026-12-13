@@ -1,3 +1,4 @@
+import { play, preloadDeskSounds } from './sfx';
 import type { Feedback } from './handheld';
 import { Component, Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Flock } from './Flock';
@@ -168,6 +169,10 @@ export default function Workstation({
   }, [wallpaper, reducedMotion, entered]);
 
   const markReady = useCallback(() => setReady(true), []);
+  useEffect(() => {
+    if (settled || failed) preloadDeskSounds();
+  }, [settled, failed]);
+
   const markSettled = useCallback(() => setSettled(true), []);
   const showBackground = useCallback(() => {
     setFailed(true);
@@ -374,6 +379,7 @@ export default function Workstation({
             aria-busy={!ready}
             disabled={!ready || flying || entered}
             onClick={() => {
+              play('chime');
               if (reducedMotion || wallpaper !== 'visible') setEntered(true);
               else setFlying(true);
             }}
@@ -394,10 +400,10 @@ export default function Workstation({
         )}
         <div className="desk-hotspots" inert={!settled || activeDestination !== null}>
           <button className="desk-hotspot" style={hotspotStyle('lamp')} aria-label="Desk lamp"
-            aria-pressed={lampOn} onClick={() => setLampOn(on => !on)}>
+            aria-pressed={lampOn} onClick={() => { play('click'); setLampOn(on => !on); }}>
             <span className="desk-callout">Turn {lampOn ? 'off' : 'on'} lamp</span>
           </button>
-          <button ref={busButton} className="desk-hotspot" style={hotspotStyle('bus')} onClick={() => setLaunch(n => n + 1)}>
+          <button ref={busButton} className="desk-hotspot" style={hotspotStyle('bus')} onClick={() => { play('bus'); setLaunch(n => n + 1); }}>
             <span className="desk-callout" data-side="left" data-below>Launch bus</span>
           </button>
           {destinations.map(id => (
