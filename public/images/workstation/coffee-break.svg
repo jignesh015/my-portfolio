@@ -45,6 +45,8 @@
       .open { animation:blink 10s infinite }
       .closed { animation:smile 10s infinite }
       .keys { animation:pause 10s infinite }
+      /* Begin the loop at the reach for the cup, before the typing phase. */
+      .upper, .lower, .held, .table-cup, .head, .open, .closed, .keys { animation-delay:-4.2s }
       .finger { animation:tap .16s ease-in-out infinite alternate }
       .finger.back { animation-delay:-.16s }
       .vapor { animation:steam 1.8s linear infinite }

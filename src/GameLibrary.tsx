@@ -212,7 +212,7 @@ export default function GameLibrary({
                 }}
                 onPointerLeave={() => { setHovered(undefined); setPreview(undefined); }}
                 onFocus={event => { if (event.currentTarget.matches(':focus-visible')) previewGame(game); }}
-                onBlur={() => setPreview(undefined)}
+                onBlur={() => setPreview(current => current === game ? undefined : current)}
                 onClick={() => onSelectGame(game.id, filter)}>
                 <span className="game-media">
                   <img loading="lazy" src={assetUrl(game.poster)} alt="" />
