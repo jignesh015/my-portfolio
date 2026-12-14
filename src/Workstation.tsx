@@ -12,6 +12,7 @@ import { destinations, isPlainClick, portfolioUrl, type DeskDestination, type Ga
 import Socials from './Socials';
 
 const WorkstationScene = lazy(() => import('./WorkstationScene'));
+const showWorkPlaceholder = true;
 const wallpaperLayers = [
   { id: 'landscape', scale: 1.09 },
   { id: 'mountains', scale: 1.22 },
@@ -491,14 +492,26 @@ export default function Workstation({
           </div>
           {compactScreen && <ContactButton className="desk-phone-open" />}
         </div>
-        {renderedDestination === 'work' && renderedPage.kind === 'work' && (
+        {renderedDestination === 'work' && renderedPage.kind === 'work' && (showWorkPlaceholder ? (
+          <div ref={deviceScreen} className="desk-device-screen desk-laptop-screen" data-overlay={!projected || undefined}>
+            <div className="work-placeholder">
+              <div>
+                {(settled || failed) && (
+                  <img src={assetUrl('images/workstation/coffee-break.svg')} alt=""
+                    width="400" height="360" fetchPriority="low" decoding="async" />
+                )}
+              </div>
+              <h1>This page<br /> is under<br /> development</h1>
+            </div>
+          </div>
+        ) : (
           <LaptopDevice
             screenRef={deviceScreen}
             study={renderedPage.study}
             projected={projected}
             onSelectCase={onSelectCase}
           />
-        )}
+        ))}
         {renderedDestination === 'games' && renderedPage.kind === 'games' && (
           <GameLibrary
             screenRef={deviceScreen}

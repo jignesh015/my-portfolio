@@ -513,6 +513,31 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
   background: #230b1c;
   border-radius: 4px;
 }
+.work-placeholder {
+  grid-row: 1 / -1;
+  place-self: center;
+  width: calc(100% / 3);
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: 44% 52%;
+  gap: 4%;
+  align-items: center;
+  color: #fff5df;
+}
+.work-placeholder img { width: 100%; height: auto; }
+.work-placeholder h1 { font: bold 8cqw/1.06 var(--paper); letter-spacing: -.035em; }
+.desk-laptop-screen[data-overlay]:has(.work-placeholder) {
+  display: grid;
+  padding: 0;
+}
+@media (orientation: portrait) {
+  [data-overlay] .work-placeholder {
+    grid-template-columns: 1fr;
+    gap: 4cqw;
+    text-align: center;
+  }
+  [data-overlay] .work-placeholder h1 { font-size: 15cqw; }
+}
 .laptop-topbar {
   display: flex;
   align-items: center;
