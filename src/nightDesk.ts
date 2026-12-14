@@ -10,13 +10,27 @@ function spineLabel() {
   image.width = 1024;
   image.height = 180;
   const ctx = image.getContext('2d')!;
-  ctx.fillStyle = '#123c33';
+  // Shade across the curved binding, with darker folds at the covers.
+  const leather = ctx.createLinearGradient(0, 0, 0, image.height);
+  leather.addColorStop(0, '#462022');
+  leather.addColorStop(.18, '#994839');
+  leather.addColorStop(.62, '#b96346');
+  leather.addColorStop(.9, '#873b30');
+  leather.addColorStop(1, '#451e20');
+  ctx.fillStyle = leather;
   ctx.fillRect(0, 0, 1024, 180);
-  ctx.fillStyle = '#f9c36c';
+  ctx.fillStyle = '#f0b27e';
+  for (const y of [12, 164]) {
+    for (let x = 10; x < image.width; x += 24) ctx.fillRect(x, y, 14, 4);
+  }
+
+  ctx.fillStyle = '#fff3d8';
+  ctx.shadowColor = '#52201b';
+  ctx.shadowOffsetY = 3;
+  ctx.shadowBlur = 3;
   ctx.textAlign = 'center';
-  ctx.font = 'bold 128px Georgia';
-  ctx.fillText('Experience', 512, 125);
-  for (const x of [28, 46, 972, 990]) ctx.fillRect(x, 12, 6, 156);
+  ctx.font = 'bold 112px Georgia';
+  ctx.fillText('Experience', 512, 117, 790);
   const map = new CanvasTexture(image);
   map.colorSpace = SRGBColorSpace;
   const label = new Mesh(new PlaneGeometry(.21, .024), new MeshBasicMaterial({ map, toneMapped: false }));
