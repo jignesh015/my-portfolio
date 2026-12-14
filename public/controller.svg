@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .grips { fill: #a8244a }
+    }
+  </style>
+  <path fill="#ffac70" d="M1.3 4.6Q2 2.4 4 2.4Q5.5 2.4 6.5 3H9.5Q10.5 2.4 12 2.4Q14 2.4 14.7 4.6Z"/>
+  <path fill="#ff783e" d="M1.1 5.2H14.9L15.4 7H.6Z"/>
+  <path fill="#ed4938" d="M.5 7.6H15.5L15.9 9.4H.1Z"/>
+  <path fill="#d12d42" d="M0 10H6.5L4.6 11.6H0ZM16 10H9.5L11.4 11.6H16Z"/>
+  <path class="grips" fill="#780e36" d="M.1 12.2H4L3 13.1Q1 14.5 .1 12.2M12 12.2H15.9Q15 14.5 13 13.1Z"/>
+  <path fill="#30132d" d="M3.3 5.2H4.7V6.6H6.1V8H4.7V9.4H3.3V8H1.9V6.6H3.3Z"/>
+  <g fill="#30132d">
+    <circle cx="11" cy="8.3" r="1"/>
+    <circle cx="13.2" cy="6.3" r="1"/>
+  </g>
+</svg>
