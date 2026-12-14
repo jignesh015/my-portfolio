@@ -1,5 +1,13 @@
 # Performance and verification
 
+## 3D workstation
+
+The homepage prerenders the identity, CV link, and destination links. The dark desk area is visible before the deferred renderer and GLB arrive. Reduced motion presents the loaded scene at the resting camera angle. Gameplay videos mount after the visitor requests a preview.
+
+The build checks a 200 KB budget for compressed initial HTML, entry scripts, and CSS. It budgets the deferred renderer and model separately at 1.5 MB, and each gameplay video at 400 KB. These are build artifact sizes. Cold-load timings and real-device frame rates still need measurement.
+
+Lamp spill, contact shadows, and laptop underglow are packed into the tabletop's existing texture slot. The lamp beam uses one transparent unlit primitive with baked vertex opacity. The browser applies these effects without a lamp light, shadow maps, volumetric rendering, or a bloom pass.
+
 ## Current perspective-corrected hero
 
 Supersedes the six-sprite figures below. Active layers: window 18,842/8,432 bytes (480/240px), coordinated workstation 125,548/43,696 bytes (960/480px). Full set 144,390 bytes; small set 52,128 bytes; loading poster 13,536 bytes. All code/HTML/CSS including deferred chunks: 87,244 bytes gzip. Existing 120 KB code, 180 KB full-image-set and 90 KB small-candidate-set budgets pass.

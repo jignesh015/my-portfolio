@@ -9,7 +9,8 @@
     "poster": "images/games/tragic-trojan-tragedy.webp",
     "alt": "Gameplay preview of Tragic Trojan Tragedy",
     "sourceGif": "https://img.itch.zone/aW1nLzI2NzAzNzY3LmdpZg==/original/eXbqw%2B.gif",
-    "sourcePoster": "https://img.itch.zone/aW1nLzI2NzAzNzY3LmdpZg==/315x250%23c/5CdNGf.gif"
+    "sourcePoster": "https://img.itch.zone/aW1nLzI2NzAzNzY3LmdpZg==/315x250%23c/5CdNGf.gif",
+    "video": "images/games/tragic-trojan-tragedy-preview.mp4"
   },
   {
     "id": "spell-bind",
@@ -21,7 +22,8 @@
     "poster": "images/games/spell-bind.webp",
     "alt": "Gameplay preview of Spell Bind",
     "sourceGif": "https://img.itch.zone/aW1nLzI2NDE3MjE1LmdpZg==/original/z%2BnYI6.gif",
-    "sourcePoster": "https://img.itch.zone/aW1nLzI2NDE3MjE1LmdpZg==/315x250%23c/6A6FT6.gif"
+    "sourcePoster": "https://img.itch.zone/aW1nLzI2NDE3MjE1LmdpZg==/315x250%23c/6A6FT6.gif",
+    "video": "images/games/spell-bind-preview.mp4"
   },
   {
     "id": "fedup-ex",
@@ -33,7 +35,8 @@
     "poster": "images/games/fedup-ex.webp",
     "alt": "Gameplay preview of FedUp Ex!",
     "sourceGif": "https://img.itch.zone/aW1nLzI2NDIxOTc4LmdpZg==/original/fBPAaj.gif",
-    "sourcePoster": "https://img.itch.zone/aW1nLzI2NDIxOTc4LmdpZg==/315x250%23c/P4ppoa.gif"
+    "sourcePoster": "https://img.itch.zone/aW1nLzI2NDIxOTc4LmdpZg==/315x250%23c/P4ppoa.gif",
+    "video": "images/games/fedup-ex-preview.mp4"
   },
   {
     "id": "the-aftermath-wasteland",
@@ -45,7 +48,8 @@
     "poster": "images/games/the-aftermath-wasteland.webp",
     "alt": "Gameplay preview of The Aftermath — Wasteland",
     "sourceGif": "https://img.itch.zone/aW1nLzI2NDIwOTQ1LmdpZg==/original/kfErmO.gif",
-    "sourcePoster": "https://img.itch.zone/aW1nLzI2NDIwOTQ1LmdpZg==/315x250%23c/LwR8E8.gif"
+    "sourcePoster": "https://img.itch.zone/aW1nLzI2NDIwOTQ1LmdpZg==/315x250%23c/LwR8E8.gif",
+    "video": "images/games/the-aftermath-wasteland-preview.mp4"
   },
   {
     "id": "demi-lune",
@@ -58,7 +62,8 @@
     "poster": "images/games/demi-lune.webp",
     "alt": "Gameplay preview of Demi-Lune",
     "sourceGif": "https://img.itch.zone/aW1nLzI2MjYyMTkxLmdpZg==/original/XMLMXu.gif",
-    "sourcePoster": "https://img.itch.zone/aW1nLzI2MjYyMTkxLmdpZg==/315x250%23c/ankxy%2F.gif"
+    "sourcePoster": "https://img.itch.zone/aW1nLzI2MjYyMTkxLmdpZg==/315x250%23c/ankxy%2F.gif",
+    "video": "images/games/demi-lune-preview.mp4"
   },
   {
     "id": "vr-cave-escape",
@@ -70,7 +75,8 @@
     "poster": "images/games/vr-cave-escape.webp",
     "alt": "Gameplay preview of VR Cave Escape",
     "sourceGif": "https://img.itch.zone/aW1nLzI2NDIxMjA4LmdpZg==/original/DPzr9v.gif",
-    "sourcePoster": "https://img.itch.zone/aW1nLzI2NDIxMjA4LmdpZg==/315x250%23c/2UId3x.gif"
+    "sourcePoster": "https://img.itch.zone/aW1nLzI2NDIxMjA4LmdpZg==/315x250%23c/2UId3x.gif",
+    "video": "images/games/vr-cave-escape-preview.mp4"
   },
   {
     "id": "jewel-hunter",
@@ -82,6 +88,7 @@
     "poster": "images/games/jewel-hunter.webp",
     "alt": "Gameplay preview of Jewel Hunter",
     "sourceGif": "https://img.itch.zone/aW1nLzI2NDIxNTI4LmdpZg==/original/h%2FYt%2Fv.gif",
-    "sourcePoster": "https://img.itch.zone/aW1nLzI2NDIxNTI4LmdpZg==/315x250%23c/Fu%2FE%2Bk.gif"
+    "sourcePoster": "https://img.itch.zone/aW1nLzI2NDIxNTI4LmdpZg==/315x250%23c/Fu%2FE%2Bk.gif",
+    "video": "images/games/jewel-hunter-preview.mp4"
   }
 ]

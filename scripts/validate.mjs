@@ -3,6 +3,7 @@ import { resolve, sep } from 'node:path';
 const site = JSON.parse(await readFile('src/content/site.json', 'utf8'));
 const games = JSON.parse(await readFile('src/content/games.json', 'utf8'));
 const socials = JSON.parse(await readFile('src/content/socials.json', 'utf8'));
+const portfolio = JSON.parse(await readFile('src/content/portfolio.json', 'utf8'));
 const ids = new Set();
 const requiredSite = ['name','role','navigationLabel','skipLink','meta.title','meta.description','hero.greeting','hero.headline','hero.summary','hero.cta','hero.image','hero.imageSmall','hero.imageAlt','work.eyebrow','work.title','work.description','work.preview','work.stopPreview','work.previewLoading','work.previewError','work.gameLink','work.indexLabel','footer.title','footer.description','footer.backToTop'];
 for (const path of requiredSite) {
@@ -30,11 +31,11 @@ function socialUrl(value, icon) {
 }
 for (const link of site.navigation) if (!link.label?.trim() || !['#home','#work','#about','#contact'].includes(link.href)) throw Error('Invalid navigation entry');
 for (const game of games) {
-  for (const key of ['id', 'title', 'description', 'url', 'gif', 'poster', 'alt']) if (!game[key]?.trim()) throw Error(`Missing game field ${key}`);
+  for (const key of ['id', 'title', 'description', 'url', 'gif', 'poster', 'video', 'alt']) if (!game[key]?.trim()) throw Error(`Missing game field ${key}`);
   if (ids.has(game.id)) throw Error(`Duplicate game ID: ${game.id}`);
   ids.add(game.id);
   httpsUrl(game.url);
-  await localAsset(game.gif); await localAsset(game.poster);
+  await localAsset(game.gif); await localAsset(game.poster); await localAsset(game.video);
 }
 const socialKeys = new Set();
 for (const social of socials) {
@@ -56,6 +57,20 @@ console.log(`Content and assets validated: ${games.length} games, ${socials.leng
 for (const key of ['eyebrow','title','image','imageSmall','imageAlt']) if (!site.about?.[key]?.trim()) throw Error(`Missing about.${key}`);
 if (!Array.isArray(site.about.paragraphs) || site.about.paragraphs.length !== 2 || site.about.paragraphs.some(p => typeof p !== 'string' || !p.trim())) throw Error('About needs two paragraphs');
 await localAsset(site.about.image); await localAsset(site.about.imageSmall);
+for (const path of [portfolio.cv, portfolio.desk.model,
+  'images/workstation/handheld-frame.webp', 'images/workstation/laptop-bodymirror.webp', 'images/workstation/experience-notebook.webp']) {
+  await localAsset(path);
+}
+const caseIds = new Set();
+for (const study of portfolio.cases) {
+  if (!/^[a-z0-9-]+$/.test(study.id) || caseIds.has(study.id)) throw Error('Invalid or duplicate case study ID');
+  caseIds.add(study.id);
+  for (const key of ['title', 'label', 'company', 'category', 'summary', 'problem', 'contribution', 'detail']) {
+    if (!study[key]?.trim()) throw Error(`Missing ${key} on ${study.id}`);
+  }
+  if (study.link) httpsUrl(study.link.url);
+}
+console.log(`Workstation assets and ${caseIds.size} case studies validated.`);
 const artefacts = JSON.parse(await readFile('src/content/artefacts.json', 'utf8'));
 const artefactIds = new Set();
 for (const asset of artefacts) {

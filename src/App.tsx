@@ -1,100 +1,136 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import site from './content/site.json';
-import Gallery from './Gallery';
-import Socials from './Socials';
-import HeroPortrait from './HeroPortrait';
-import About from './About';
-import DeferredArtefacts from './DeferredArtefacts';
-import HangingLights from './HangingLights';
+import { play, readMute, setMute } from './sfx';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import portfolio from './content/portfolio.json';
 import { assetUrl } from './assetUrl';
+import {
+  currentPath,
+  destinations,
+  filterPath,
+  getMeta,
+  getPage,
+  isPlainClick,
+  portfolioUrl,
+  type Page,
+  type GameFilter,
+} from './portfolioRoutes';
+import Socials from './Socials';
+import Workstation, { ContactButton, contactPopoverId } from './Workstation';
 
-export default function App() {
-  const [compact, setCompact] = useState(false);
-  const [activeHref, setActiveHref] = useState('#home');
-  const navRef = useRef<HTMLElement>(null);
-  const showWork = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const mobile = window.matchMedia('(max-width:700px)').matches;
-    const gallery = document.querySelector<HTMLElement>(mobile ? '#work .project-device' : '#work .console-gallery');
-    if (!gallery) return;
-    event.preventDefault();
-    const bounds = gallery.getBoundingClientRect();
-    const headerHeight = mobile ? 60 : 68;
-    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-    const inset = headerHeight + Math.max(16, (viewportHeight - headerHeight - bounds.height) / 2);
-    window.scrollTo({ top: window.scrollY + bounds.top - inset, behavior: window.matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
-    if (window.location.hash !== '#work') window.history.pushState(null, '', '#work');
-    setActiveHref('#work');
-  };
+export default function App({ page: initialPage }: { page: Page }) {
+  const [page, setPage] = useState<Page>(initialPage);
+  const [muted, setMuted] = useState(false);
+  useEffect(() => setMuted(readMute()), []);
+  const toggleSound = useCallback(() => {
+    const next = !muted;
+    setMute(next);
+    setMuted(next);
+  }, [muted]);
+  useEffect(() => {
+    const onMuteKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'm' || event.defaultPrevented || event.repeat ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement &&
+          (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"]'))) return;
+      event.preventDefault();
+      toggleSound();
+    };
+    window.addEventListener('keydown', onMuteKey);
+    return () => window.removeEventListener('keydown', onMuteKey);
+  }, [toggleSound]);
+  const contactPanel = useRef<HTMLElement>(null);
+  const isZoomed = page.kind !== 'home';
+
+  const changePage = useCallback((next: Page) => {
+    if (page.kind === 'home' && next.kind !== 'home') {
+      play(next.kind === 'experience' ? 'book' : 'device');
+    } else if (page.kind === 'experience' && next.kind === 'home') {
+      play('bookClose');
+    } else if (next.kind === 'home' && (page.kind === 'games' || page.kind === 'work')) {
+      play('return');
+    }
+    setPage(next);
+  }, [page.kind]);
+
+  const navigatePath = useCallback((path: string, filter?: GameFilter) => {
+    const next = getPage(path);
+    changePage(next.kind === 'games' && filter ? { ...next, filter } : next);
+    window.history.pushState({ filter }, '', portfolioUrl(path));
+    document.title = getMeta(path).title;
+  }, [changePage]);
 
   useEffect(() => {
-    let frame = 0;
-    const updateNavigation = () => {
-      frame = 0;
-      setCompact(window.scrollY > 32);
-      const atPageBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-      const currentPosition = window.scrollY + 130;
-      const activeSection = atPageBottom
-        ? site.navigation.find(({ href }) => href === '#contact')
-        : [...site.navigation].reverse().find(({ href }) => {
-        const section = document.querySelector<HTMLElement>(href);
-        return section ? section.getBoundingClientRect().top + window.scrollY <= currentPosition : false;
-      });
-      if (activeSection) setActiveHref(activeSection.href);
+    const onPopState = () => {
+      const path = currentPath(location.pathname);
+      const next = getPage(path);
+      if (next.kind === 'games' && next.gameId) next.filter = history.state?.filter ?? 'all';
+      changePage(next);
+      document.title = getMeta(path).title;
     };
-    const onScroll = () => {
-      if (!frame) frame = window.requestAnimationFrame(updateNavigation);
-    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [changePage]);
 
-    updateNavigation();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('hashchange', updateNavigation);
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('hashchange', updateNavigation);
-      if (frame) window.cancelAnimationFrame(frame);
+  useEffect(() => {
+    const openContactLink = () => {
+      const panel = contactPanel.current;
+      if (location.hash === `#${contactPopoverId}` && panel?.showPopover && !panel.matches(':popover-open')) panel.showPopover();
     };
+    openContactLink();
+    window.addEventListener('hashchange', openContactLink);
+    return () => window.removeEventListener('hashchange', openContactLink);
   }, []);
 
-  useLayoutEffect(() => {
-    const updateIndicator = () => {
-      const nav = navRef.current;
-      const activeLink = nav?.querySelector<HTMLAnchorElement>(`a[href="${activeHref}"]`);
-      if (!nav || !activeLink || activeLink.offsetParent === null) {
-        nav?.style.setProperty('--indicator-width', '0px');
-        return;
-      }
-      const navBounds = nav.getBoundingClientRect();
-      const linkBounds = activeLink.getBoundingClientRect();
-      nav.style.setProperty('--indicator-x', `${linkBounds.left - navBounds.left}px`);
-      nav.style.setProperty('--indicator-width', `${linkBounds.width}px`);
-    };
-
-    updateIndicator();
-    window.addEventListener('resize', updateIndicator);
-    return () => window.removeEventListener('resize', updateIndicator);
-  }, [activeHref, compact]);
-  return <>
-    <a className="skip-link" href="#main">{site.skipLink}</a>
-    <div className="header-space"><header className={`header-bar${compact ? ' is-compact' : ''}`}><div className="site-header shell">
-      <a className="brand" href="#home"><img className="brand-icon" src={assetUrl('favicon.svg')} width="52" height="44" alt="" /><span>{site.name}<small>{site.role}</small></span></a>
-      <nav ref={navRef} aria-label={site.navigationLabel}>{site.navigation.map(link => <a key={link.href} href={link.href} onClick={link.href === '#work' ? showWork : undefined} aria-current={activeHref === link.href ? 'page' : undefined}>{link.label}</a>)}</nav>
-    </div></header></div>
-    <main id="main">
-      <section className="hero shell" id="home" aria-labelledby="hero-title">
-        <div className="hero-copy">
-          <h1 id="hero-title"><span>{site.hero.greeting}</span>{site.hero.headline}</h1>
-          <p className="hero-summary">{site.hero.summary}</p>
-          <a className="button" href="#work" onClick={showWork}>{site.hero.cta}<span aria-hidden="true">↓</span></a>
-        </div>
-        <HeroPortrait />
-      </section>
-      <div className="tabletop">
-        <section className="work-section" id="work" aria-label="My work"><DeferredArtefacts section="work" /><div className="shell"><Gallery /></div></section>
-        <About />
-      </div>
-    </main>
-    <footer id="contact" className="contact"><HangingLights /><div className="shell"><h2>{site.footer.title}</h2><p className="contact-copy">{site.footer.description}</p><Socials /><div className="footer-bottom"><p>© {new Date().getFullYear()} {site.footer.copyright}</p><p className="signoff">{site.footer.signoff}</p><a href="#home" aria-label={site.footer.backToTop}>↑</a></div></div></footer>
-  </>;
+  return (
+    <>
+      <a className="skip-link" href="#main">Skip to content</a>
+      <main id="main" className="home-main" tabIndex={-1}>
+        <section className="desk-home" id="home" aria-labelledby="home-title" data-zoomed={isZoomed || undefined}>
+          <div className="desk-stage">
+            <Workstation
+              page={page}
+              onNavigate={navigatePath}
+              onBackToDesk={() => navigatePath('')}
+              onSelectCase={id => navigatePath(`work/${id}`)}
+              onSelectGame={(id, filter) => navigatePath(`games/${id}`, filter)}
+              onSelectFilter={filter => navigatePath(filterPath(filter))}
+            />
+          </div>
+          <nav className="site-width desk-destinations" aria-label="Explore the workstation" inert={isZoomed || undefined}>
+            {destinations.map(id => (
+              <a
+                key={id}
+                href={portfolioUrl(id)}
+                onClick={event => {
+                  if (!isPlainClick(event)) return;
+                  event.preventDefault();
+                  navigatePath(id);
+                }}
+              >
+                {portfolio.sections[id].short}
+              </a>
+            ))}
+            <ContactButton />
+          </nav>
+          <section ref={contactPanel} className="contact-popover" id={contactPopoverId} popover="auto" aria-labelledby="contact-title">
+            <h2 id="contact-title">{portfolio.contact.title}</h2>
+            <p>{portfolio.contact.description}</p>
+            <Socials />
+            <a className="cv-link" href={assetUrl(portfolio.cv)} download>Download CV</a>
+            <button type="button" className="contact-close" aria-label="Close contact" popoverTarget={contactPopoverId} popoverTargetAction="hide">×</button>
+          </section>
+        </section>
+      </main>
+      <button className="desk-sound" type="button" aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
+        title={muted ? 'Unmute sound effects' : 'Mute sound effects'}
+        onClick={toggleSound}>
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor"
+          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3Z" />
+          <path d={muted ? 'M16 9l6 6m0-6-6 6' : 'M16 9q3 3 0 6m3-9q6 6 0 12'} />
+        </svg>
+        <span>{muted ? 'Unmute' : 'Mute'} <small>[M]</small></span>
+      </button>
+    </>
+  );
 }
-

@@ -1,3 +1,5 @@
 import { renderToString } from 'react-dom/server';
 import App from './App';
-export function render() { return renderToString(<App />); }
+import { getPage } from './portfolioRoutes';
+export { getMeta, staticPaths } from './portfolioRoutes';
+export function render(path: string) { return renderToString(<App page={getPage(path)} />); }

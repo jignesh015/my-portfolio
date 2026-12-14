@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 56 56">
+  <defs>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+  </defs>
+  <g transform="translate(28 28)">
+    <circle r="17" fill="#211813" fill-opacity=".33" stroke="#211813" stroke-opacity=".55" stroke-width="3"/>
+    <circle r="17" fill="none" stroke="#f0bd6c" stroke-width="3" opacity=".55" filter="url(#glow)"/>
+    <circle r="17" fill="none" stroke="#f0bd6c"/>
+    <circle r="4" fill="#ffc374" filter="url(#glow)"/>
+    <circle r="2.5" fill="#ffe1a9"/>
+  </g>
+</svg>
