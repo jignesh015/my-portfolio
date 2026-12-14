@@ -93,6 +93,8 @@ export default function Workstation({
   const [flying, setFlying] = useState(false);
   const finishFlight = useCallback(() => setFlying(false), []);
   const [settled, setSettled] = useState(false);
+  const [localTime, setLocalTime] = useState('');
+  const [localDate, setLocalDate] = useState('');
   const [reducedMotion, setReducedMotion] = useState(false);
   const [compactScreen, setCompactScreen] = useState(false);
   const [useOverlay, setUseOverlay] = useState(false);
@@ -101,6 +103,21 @@ export default function Workstation({
   const [renderedPage, setRenderedPage] = useState<Page>(page);
 
   const projected = live && ready && !useOverlay;
+
+  useEffect(() => {
+    const updateTime = () => {
+      const now = new Date();
+      setLocalTime(new Intl.DateTimeFormat(undefined, {
+        hour: 'numeric', minute: '2-digit',
+      }).format(now));
+      setLocalDate(new Intl.DateTimeFormat('en-GB', {
+        weekday: 'short', day: 'numeric', month: 'short',
+      }).format(now));
+    };
+    updateTime();
+    const timer = window.setInterval(updateTime, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (ready || failed || entered || activeDestination !== null || showLoadingText) return;
@@ -389,6 +406,8 @@ export default function Workstation({
             <p>Senior Unity Developer &middot; Game Dev &middot; XR &middot; C#</p>
             <p className="intro-text">{portfolio.intro}</p>
           </div>
+          <time className="desk-lock-date">{localDate}</time>
+          <time className="desk-lock-time">{localTime}</time>
         </div>
         {!failed && (live || wallpaper === 'visible') && !settled && activeDestination === null && (
           <button

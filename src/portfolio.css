@@ -68,17 +68,28 @@ html:has(.home-main) { overflow: clip; overscroll-behavior: none; }
 .desk-wallpaper[data-phase="visible"]::after { opacity: 0; }
 @keyframes desk-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .desk-intro h1 {
-  position: absolute; top: 50%; width: 100%; transform: translateY(-50%) scale(var(--title-scale, 1));
+  position: absolute; top: 40%; width: 100%; transform: translateY(-50%) scale(var(--title-scale, 1));
   font-size: min(14cqw, 14cqh); line-height: 1; letter-spacing: -.04em;
 }
 .intro-details {
   opacity: var(--details, 1);
-  position: absolute; top: calc(50% + min(10cqw, 10cqh)); width: 100%;
+  position: absolute; top: calc(40% + min(10cqw, 10cqh)); width: 100%;
   font-size: min(4.5cqw, 3.4cqh); font-weight: 500;
 }
 .intro-text {
   margin: 2cqh auto 0; width: min(90%, 56ch); font-size: min(4cqw, 2.6cqh);
   font-weight: 400; line-height: 1.45;
+}
+.desk-lock-time, .desk-lock-date {
+  position: absolute; bottom: 5%;
+  font-size: min(9cqw, 9cqh); font-weight: 300; line-height: 1;
+  opacity: 0; transition: opacity .8s ease;
+}
+.desk-lock-time { right: 4%; }
+.desk-lock-date { left: 4%; }
+.desk-frame[data-settled] :is(.desk-lock-time, .desk-lock-date) { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.desk-lock-time, .desk-lock-date) { transition: none; }
 }
 .desk-frame:not([data-ready]) .desk-intro {
   transform: none !important; --title-scale: 1 !important; --details: 1 !important;
@@ -343,6 +354,7 @@ button.desk-hotspot { background: none; border: 0; padding: 0; }
   border-radius: 6px;
   background: #230b1c;
 }
+.desk-handheld-screen:not([data-overlay]) { border-radius: 0; }
 @media (any-hover: hover) {
   .desk-handheld-screen:not([data-overlay]),
   .desk-handheld-screen:not([data-overlay]) * {
