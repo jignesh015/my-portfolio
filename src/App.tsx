@@ -44,6 +44,8 @@ export default function App({ page: initialPage }: { page: Page }) {
   const changePage = useCallback((next: Page) => {
     if (page.kind === 'home' && next.kind !== 'home') {
       play(next.kind === 'experience' ? 'book' : 'device');
+    } else if (page.kind === 'experience' && next.kind === 'home') {
+      play('bookClose');
     } else if (next.kind === 'home' && (page.kind === 'games' || page.kind === 'work')) {
       play('return');
     }

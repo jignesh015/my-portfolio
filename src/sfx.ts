@@ -1,8 +1,10 @@
 import clickUrl from '../assets/audio/button_press.mp3';
 import fallUrl from '../assets/audio/fall_down.mp3';
 import deviceUrl from '../assets/audio/clicky_positive_correct.mp3';
+import bookUrl from '../assets/audio/notebook_open_then_close.mp3';
+import pageUrl from '../assets/audio/page_turn.mp3';
 
-const lengths = { chime: 1.65, book: .67, page: .32, bus: 1.15 };
+const lengths = { chime: 1.65, bus: 1.15 };
 type Effect = keyof typeof lengths;
 const storageKey = 'desk-sfx-muted';
 let context: AudioContext | undefined;
@@ -48,18 +50,6 @@ function synthesize(ctx: AudioContext, effect: Effect) {
       layer(.11, 1.54, .045, .32, 784);
       layer(.22, 1.2, .05, .18, 1046.5);
       break;
-    case 'book':
-      layer(0, .5, .09, 1.5, 420, 1600, true);
-      layer(.025, .34, .06, .15, 165, 89);
-      layer(.21, .34, .13, 1, 1900, 700, true);
-      layer(.39, .28, .005, .85, 125, 48);
-      layer(.39, .16, .003, 2, 950, 280, true);
-      break;
-    case 'page':
-      layer(0, .26, .08, 1, 1200, 4300, true);
-      layer(.07, .18, .025, .24, 330, 110);
-      layer(.16, .16, .012, .95, 3200, 800, true);
-      break;
     case 'bus':
       layer(0, 1.15, .45, 1.3, 650, 2100, true);
       layer(.1, .98, .32, .16, 215, 810);
@@ -71,7 +61,7 @@ function synthesize(ctx: AudioContext, effect: Effect) {
   return buffer;
 }
 
-type Sound = Effect | 'click' | 'fall' | 'device' | 'return';
+type Sound = Effect | 'click' | 'fall' | 'device' | 'return' | 'book' | 'bookClose' | 'page';
 const buffers = new Map<Sound, AudioBuffer>();
 const loading = new Map<Sound, Promise<void>>();
 
@@ -86,17 +76,18 @@ async function loadClip(sound: Sound, url: string) {
     for (let j = 0; j < samples.length; j++) samples[j] *= .075;
   }
   buffers.set(sound, clip);
-  if (sound === 'device') {
+  if (sound === 'device' || sound === 'book') {
     const reverse = decoder.createBuffer(clip.numberOfChannels, clip.length, clip.sampleRate);
     for (let i = 0; i < clip.numberOfChannels; i++) {
       reverse.copyToChannel(clip.getChannelData(i).slice().reverse(), i);
     }
-    buffers.set('return', reverse);
+    buffers.set(sound === 'device' ? 'return' : 'bookClose', reverse);
   }
 }
 
 export function preloadDeskSounds() {
-  for (const [sound, url] of [['device', deviceUrl], ['click', clickUrl], ['fall', fallUrl]] as const) {
+  for (const [sound, url] of [['device', deviceUrl], ['click', clickUrl], ['fall', fallUrl],
+    ['book', bookUrl], ['page', pageUrl]] as const) {
     if (buffers.has(sound) || loading.has(sound)) continue;
     loading.set(sound, loadClip(sound, url).catch(() => {}).finally(() => loading.delete(sound)));
   }
@@ -111,9 +102,10 @@ export function play(effect: Sound) {
     const id = ++request;
     let buffer = buffers.get(effect);
     if (!buffer) {
-      if (effect === 'click' || effect === 'fall' || effect === 'device' || effect === 'return') {
+      if (effect !== 'chime' && effect !== 'bus') {
         const start = performance.now();
-        void loading.get(effect === 'return' ? 'device' : effect)?.then(() => {
+        const source = effect === 'return' ? 'device' : effect === 'bookClose' ? 'book' : effect;
+        void loading.get(source)?.then(() => {
           if (request === id && buffers.has(effect) && performance.now() - start < 150) play(effect);
         });
         return;
@@ -123,7 +115,6 @@ export function play(effect: Sound) {
     }
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    if (effect === 'page') source.playbackRate.value = .95 + Math.random() * .1;
     source.connect(ctx.destination);
     active?.stop();
     active = source;
