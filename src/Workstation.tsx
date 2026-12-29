@@ -85,7 +85,7 @@ export default function Workstation({
   const busButton = useRef<HTMLButtonElement>(null);
   const [launch, setLaunch] = useState(0);
   const wallpaperRef = useRef<HTMLDivElement>(null);
-  const [wallpaper, setWallpaper] = useState<'idle' | 'loading' | 'revealing' | 'visible' | 'failed'>('idle');
+  const [wallpaper, setWallpaper] = useState<'loading' | 'revealing' | 'visible' | 'failed'>('loading');
   const [failed, setFailed] = useState(false);
   const [live, setLive] = useState(false);
   const [ready, setReady] = useState(false);
@@ -106,6 +106,7 @@ export default function Workstation({
   const projected = live && ready && !useOverlay;
 
   useEffect(() => {
+    if (!ready) return;
     const updateTime = () => {
       const now = new Date();
       setLocalTime(new Intl.DateTimeFormat(undefined, {
@@ -118,7 +119,7 @@ export default function Workstation({
     updateTime();
     const timer = window.setInterval(updateTime, 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [ready]);
 
   useEffect(() => {
     if (ready || failed || entered || activeDestination !== null || showLoadingText) return;
@@ -150,26 +151,33 @@ export default function Workstation({
   }, [flying, reducedMotion, activeDestination]);
 
   useEffect(() => {
-    const load = () => setWallpaper('loading');
-    if (document.readyState === 'complete') load();
-    else window.addEventListener('load', load, { once: true });
-    return () => window.removeEventListener('load', load);
-  }, []);
-
-  useEffect(() => {
     if (wallpaper !== 'loading' || !wallpaperRef.current) return;
     const images = Array.from(wallpaperRef.current.querySelectorAll('img'));
     let cancelled = false;
+    let frame = 0;
     const timeout = window.setTimeout(() => setWallpaper('failed'), 6000);
     Promise.all(images.map(image => image.decode())).then(
-      () => { if (!cancelled) setWallpaper('revealing'); },
+      () => {
+        if (cancelled) return;
+        window.clearTimeout(timeout);
+        // SVG decode doesn't rasterize the scaled layers. Give the compositor
+        // a few frames to paint and upload them before starting the clock.
+        let remaining = 8;
+        const prepare = () => {
+          if (--remaining > 0) frame = requestAnimationFrame(prepare);
+          else setWallpaper('revealing');
+        };
+        if (reducedMotion || entered) setWallpaper('visible');
+        else frame = requestAnimationFrame(prepare);
+      },
       () => { if (!cancelled) setWallpaper('failed'); },
     );
     return () => {
       cancelled = true;
+      cancelAnimationFrame(frame);
       window.clearTimeout(timeout);
     };
-  }, [wallpaper]);
+  }, [wallpaper, reducedMotion, entered]);
 
   useEffect(() => {
     if (wallpaper !== 'revealing' || !wallpaperRef.current) return;
@@ -177,31 +185,26 @@ export default function Workstation({
       setWallpaper('visible');
       return;
     }
-    const images = wallpaperRef.current.querySelectorAll('img');
-    const stagger = 200;
+    // Transform and opacity can run on the compositor even when the main thread is busy.
+    // Linear x and cubic y reproduce the original 1 - (1 - t)^3 easing.
     const duration = 1150;
-    let elapsed = 0;
-    let previous = performance.now();
-    let frame: number;
-    const reveal = (now: number) => {
-      // A slow first paint should not skip the intervening layers.
-      elapsed += Math.max(0, Math.min(50, now - previous));
-      previous = now;
-      images.forEach((image, index) => {
-        const t = Math.max(0, Math.min(1, (elapsed - index * stagger) / duration));
-        image.style.opacity = String(Math.min(1, t * 2.2));
-        image.style.scale = String(1 + (wallpaperLayers[index].scale - 1) * (1 - t) ** 3);
-      });
-      if (elapsed < duration + (images.length - 1) * stagger) frame = requestAnimationFrame(reveal);
-      else setWallpaper('visible');
-    };
-    frame = requestAnimationFrame(reveal);
+    const animations = Array.from(wallpaperRef.current.querySelectorAll('img')).flatMap((image, index) => {
+      const timing = { delay: index * 200, fill: 'both' as const };
+      return [
+        image.animate(
+          [{ transform: `scale(${wallpaperLayers[index].scale})` }, { transform: 'scale(1)' }],
+          { ...timing, duration, easing: 'cubic-bezier(.333333, 1, .666667, 1)' },
+        ),
+        image.animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, duration: duration / 2.2 }),
+      ];
+    });
+    let cancelled = false;
+    void Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
+      if (!cancelled) setWallpaper('visible');
+    });
     return () => {
-      cancelAnimationFrame(frame);
-      images.forEach(image => {
-        image.style.opacity = '';
-        image.style.scale = '';
-      });
+      cancelled = true;
+      animations.forEach(animation => animation.cancel());
     };
   }, [wallpaper, reducedMotion, entered]);
 
@@ -392,12 +395,13 @@ export default function Workstation({
           </div>
         )}
         <div ref={lockScreen} className="desk-intro" inert={activeDestination !== null}>
-          {wallpaper !== 'idle' && wallpaper !== 'failed' && (
+          {wallpaper !== 'failed' && (
             <div ref={wallpaperRef} className="desk-wallpaper" data-phase={wallpaper}>
-              {wallpaperLayers.map(({ id }) => (
+              {wallpaperLayers.map(({ id, scale }) => (
                 <Fragment key={id}>
                   {id === 'mid-trees' && flying && <Flock onFinish={finishFlight} />}
-                  <img className={`desk-${id}`} src={assetUrl(`models/dusk.svg#${id}`)} alt="" />
+                  <img className={`desk-${id}`} src={assetUrl(`models/dusk.svg#${id}`)} alt=""
+                    style={wallpaper === 'loading' ? { transform: `scale(${scale})` } : undefined} />
                 </Fragment>
               ))}
             </div>
