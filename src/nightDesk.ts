@@ -52,6 +52,9 @@ export function arrangeDesk(scene: Object3D, props: Object3D) {
   node('Coffee_Mug').rotation.y = Math.PI;
   const handheld = node('Handheld');
   const handheldDisplay = node('Handheld_Display') as Mesh<BufferGeometry, ShaderMaterial>;
+  // The bezel tops out at .02441. The exported .02444 display can share
+  // its depth during the camera move. Keep the projected UI on this same plane.
+  handheldDisplay.position.y = .02475;
   handheld.scale.setScalar(.68);
   handheld.rotation.x = 1.354;
   handheld.position.set(-.4, .064, .14);
